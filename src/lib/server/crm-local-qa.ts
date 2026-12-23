@@ -15,6 +15,11 @@ import {createReservationHandler} from './inventory-reservation'
 import {createShipmentHandler} from './logistics-shipment'
 import {createDeliveryHandler} from './logistics-delivery'
 import {createReturnHandler} from './logistics-returns'
+import {createReceivablesHandler} from './finance-documents'
+import {createPayablesHandler} from './finance-payables'
+import {createFinancePaymentsHandler} from './finance-payments'
+import {createCashHandler} from './finance-cash'
+import {createFinanceReportHandler} from './finance-report'
 import {allowLocalManagementQA} from './management-local-qa'
 
 const FIXTURE_ORIGIN='https://crm-qa.invalid'
@@ -44,9 +49,11 @@ export async function createLocalCrmFixture(){
    GRANT SELECT,INSERT ON operations_core.inventory_item,operations_core.inventory_warehouse,operations_core.inventory_location,operations_core.inventory_purchase,operations_core.inventory_purchase_line,operations_core.inventory_receipt,operations_core.inventory_adjustment,operations_core.inventory_reservation,operations_core.inventory_reservation_release,operations_core.logistics_shipment,operations_core.logistics_shipment_event,operations_core.logistics_delivery_event,operations_core.logistics_return TO crm_local_qa;
    GRANT SELECT,INSERT,UPDATE ON operations_core.inventory_purchase_guard,operations_core.inventory_position_guard TO crm_local_qa;
    GRANT SELECT ON operations_core.inventory_kardex,operations_core.inventory_active_reservation TO crm_local_qa;
+   GRANT SELECT,INSERT ON operations_core.finance_document,operations_core.finance_payable_decision,operations_core.finance_payment_event,operations_core.finance_cash_movement,operations_core.finance_cash_reconciliation TO crm_local_qa;
+   GRANT SELECT,INSERT,UPDATE ON operations_core.finance_settlement_guard TO crm_local_qa;
    INSERT INTO operations_core.organization(id,name) VALUES ('qa','Synthetic CRM'),('other','Other synthetic tenant');
    INSERT INTO operations_core.site(organization_id,id,name) VALUES ('qa','sa','Synthetic A'),('other','sb','Synthetic B');
-   INSERT INTO operations_core.membership(organization_id,id,subject,role,organization_wide) VALUES ('qa','seller','qa-sales','sales',true),('qa','warehouse-member','qa-warehouse','warehouse',true),('qa','operator','qa-operations','operations',true),('other','other-seller','other-sales','sales',true);
+   INSERT INTO operations_core.membership(organization_id,id,subject,role,organization_wide) VALUES ('qa','seller','qa-sales','sales',true),('qa','warehouse-member','qa-warehouse','warehouse',true),('qa','operator','qa-operations','operations',true),('qa','finance-member','qa-finance','finance',true),('qa','manager-member','qa-manager','manager',true),('other','other-seller','other-sales','sales',true);
    INSERT INTO operations_core.crm_account(organization_id,id,site_id,name,name_key) VALUES ('qa','account','sa','Fictional account','fictional account'),('other','other-account','sb','Other fixture','other fixture');
    INSERT INTO operations_core.inventory_item(organization_id,id,site_id,sku,sku_key,name,unit,created_by) VALUES ('qa','qa-item','sa','QA-ITEM','qa-item','Producto ficticio','piece','qa-warehouse');
    INSERT INTO operations_core.inventory_warehouse(organization_id,id,site_id,code,code_key,name,created_by) VALUES ('qa','qa-warehouse','sa','QA-W','qa-w','Bodega ficticia','qa-warehouse');
@@ -61,11 +68,13 @@ export async function createLocalCrmFixture(){
  }}}
  const domain={...deps,allowedOrigin:FIXTURE_ORIGIN}
  // Fixed synthetic actors per route, never a client-supplied role or identity.
- const asActor=(subject:'qa-warehouse'|'qa-operations')=>({...domain,sessions:{readVerifiedSession:async()=>({subject,activeOrganizationId:'qa',expiresAt:new Date(Date.now()+60_000).toISOString(),revoked:false})}})
- const warehouse=asActor('qa-warehouse'),operator=asActor('qa-operations')
+ const asActor=(subject:'qa-warehouse'|'qa-operations'|'qa-finance'|'qa-manager')=>({...domain,sessions:{readVerifiedSession:async()=>({subject,activeOrganizationId:'qa',expiresAt:new Date(Date.now()+60_000).toISOString(),revoked:false})}})
+ const warehouse=asActor('qa-warehouse'),operator=asActor('qa-operations'),finance=asActor('qa-finance'),manager=asActor('qa-manager')
  const handlers={pipeline:createPipelineHandler(domain),quote:createQuoteHandler(domain),acceptance:createQuoteAcceptanceHandler(domain),orders:createWorkPlanningHandler(domain),
   catalog:createInventoryCatalogHandler(warehouse),purchase:createPurchaseHandler(warehouse),stock:createStockHandler(warehouse),reservation:createReservationHandler(warehouse),
-  shipment:createShipmentHandler(warehouse),dispatch:createShipmentHandler(operator),delivery:createDeliveryHandler(operator),returns:createReturnHandler(warehouse)}
+  shipment:createShipmentHandler(warehouse),dispatch:createShipmentHandler(operator),delivery:createDeliveryHandler(operator),returns:createReturnHandler(warehouse),
+  receivables:createReceivablesHandler(finance),payables:createPayablesHandler(finance),approval:createPayablesHandler(manager),
+  payments:createFinancePaymentsHandler(finance),cash:createCashHandler(finance),financeReport:createFinanceReportHandler(finance)}
 
  // Internal adapter called only after the outer request has passed local
  // Origin/forwarding checks. Rebuild the server-authored URL and headers; the
@@ -80,6 +89,10 @@ export async function createLocalCrmFixture(){
    // Orders are read-only here: the synthetic sales actor must not plan work.
    if(resource==='orders'&&request.method!=='GET')return apiError(405)
    if(resource==='dispatch'&&request.method!=='PATCH')return apiError(405)
+   if(resource==='approval'&&request.method!=='PATCH')return apiError(405)
+   // Finance cannot approve its own payable; a separate fixed QA manager decides.
+   // Route all approval attempts on the finance resource to its real permission check.
+
    source.searchParams.delete('resource')
    const target=new URL('/'+resource+source.search,FIXTURE_ORIGIN)
    const handler=handlers[resource as keyof typeof handlers]
@@ -90,6 +103,8 @@ export async function createLocalCrmFixture(){
     if(contentType)headers.set('content-type',contentType)
     const length=request.headers.get('content-length')
     if(length)headers.set('content-length',length)
+    const key=request.headers.get('idempotency-key')
+    if(resource==='payments'&&key)headers.set('idempotency-key',key)
    }
    const init:RequestInit&{duplex?:'half'}={method:request.method,headers}
    if(request.body){init.body=request.body;init.duplex='half'}

@@ -88,3 +88,7 @@ retrying. No real procurement, shipping, external evidence, provider or data.
 CRM and inventory/logistics share process memory and reset together; Gerencia
 and totem remain separate. Role selectors are server-fixed per local route.
 No public mutation endpoint: production remains fail-closed even with flag.
+
+### Finanzas on the shared CRM QA fixture
+
+Start explicitly on loopback with `BROWNS_LOCAL_CRM_QA=1 npm run dev -- --hostname 127.0.0.1`, then open `/finance`. Create and accept a fictional quote in `/crm` first. The same disposable migrated in-process SQL database supplies the accepted order, receivable, payable, payment-event ledger, independent manual cash movements, reconciliation and currency report. Each UI mutation requires its own explicit confirmation; finance and manager are distinct fixed synthetic identities, not actual logins. Enter synthetic amounts only; CLP is integer pesos, USD has two decimals. No transfer, tax document, invoice issuance, bank verification or real financial reporting is provided. Cash must be recorded independently of settlement; report groups currencies, uses today's UTC civil date and displays canonical minor units. Corrections/reversals remain backend-only. CRM, inventory and finance reset together on process restart; Gerencia and tótem remain separate fixtures. The local API remains disabled outside explicit development mode and rejects forwarded non-loopback and cross-origin mutations.
