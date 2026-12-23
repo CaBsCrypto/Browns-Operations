@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {PGlite} from '@electric-sql/pglite'
+import {startNativeFixture,type NativeFixture} from '../../../qa/native-postgres'
 import {beforeAll,afterAll,it,expect} from 'vitest'
 import {readFileSync,readdirSync} from 'node:fs'
 import {createCrmDirectoryHandler} from '../../lib/server/crm-directory'
@@ -24,6 +25,8 @@ import {createCashHandler} from '../../lib/server/finance-cash'
 import {createReturnHandler} from '../../lib/server/logistics-returns'
 import type {ApiDependencies} from '../../lib/server/core-api'
 let db:PGlite,pool:ApiDependencies['pool'];let failAudit=false
+const nativeMode=process.env.BROWNS_NATIVE_QA==='1';let native:NativeFixture|undefined
+const auditFailure=(q:string)=>{if(failAudit&&q.startsWith('INSERT INTO operations_core.audit_event'))throw Error('synthetic audit failure')}
 const now=()=>new Date('2026-12-23T06:00Z')
 const session=(subject='seller',org='a')=>({subject,activeOrganizationId:org,expiresAt:'2026-12-23T10:00Z',revoked:false})
 const deps=(subject='seller',org='a')=>({sessions:{readVerifiedSession:async()=>session(subject,org)},pool,now,allowedOrigin:'https://qa.invalid'})
@@ -35,9 +38,8 @@ async function invoke(factory:Factory,subject:string,method:string,query:string,
  return (await res.json()).data
 }
 beforeAll(async()=>{
- db=new PGlite()
- for(const name of readdirSync('db/migrations').filter(x=>x.endsWith('.sql')).sort())await db.exec(readFileSync('db/migrations/'+name,'utf8'))
- await db.exec(`CREATE ROLE commercial_qa NOLOGIN NOSUPERUSER NOBYPASSRLS;
+ const migrations=readdirSync('db/migrations').filter(x=>x.endsWith('.sql')).sort().map(name=>readFileSync('db/migrations/'+name,'utf8'))
+ const seed=`CREATE ROLE commercial_qa NOLOGIN NOSUPERUSER NOBYPASSRLS;
  GRANT USAGE ON SCHEMA operations_core TO commercial_qa;
  GRANT SELECT,UPDATE ON operations_core.organization,operations_core.site,operations_core.membership,operations_core.membership_site TO commercial_qa;
  GRANT SELECT,INSERT,UPDATE ON operations_core.crm_account,operations_core.crm_contact,operations_core.crm_opportunity,operations_core.work_order,operations_core.work_task,operations_core.work_incident TO commercial_qa;
@@ -49,12 +51,14 @@ beforeAll(async()=>{
  INSERT INTO operations_core.site(organization_id,id,name) VALUES('a','sa','A'),('b','sb','B');
  INSERT INTO operations_core.membership(organization_id,id,subject,role,organization_wide) VALUES
  ('a','hr','hr','hr',true),('a','emp','employee','employee',true),('a','w','warehouse','warehouse',true),('b','bw','warehouse-b','warehouse',true),('a','f','fin','finance',true),('b','bf','fin-b','finance',true),('a','s','seller','sales',true),('a','o','operator','operations',true),('a','m','manager','manager',true),('b','bs','seller-b','sales',true),('b','bm','manager-b','manager',true);
- SET ROLE commercial_qa;`)
+ SET ROLE commercial_qa;`
+ if(nativeMode){native=await startNativeFixture(migrations,seed,auditFailure);pool=native.pool;return}
+ db=new PGlite();for(const ddl of migrations)await db.exec(ddl);await db.exec(seed)
  let tail=Promise.resolve()
  pool={connect:async()=>{const previous=tail;let unlock!:()=>void;tail=new Promise<void>(resolve=>{unlock=resolve});await previous
- return {query:<T>(q:string,p?:readonly unknown[])=>{if(failAudit&&q.startsWith('INSERT INTO operations_core.audit_event'))throw Error('synthetic audit failure');return db.query<T>(q,p?[...p]:undefined)},release:async()=>unlock()}}}
+ return {query:<T>(q:string,p?:readonly unknown[])=>{auditFailure(q);return db.query<T>(q,p?[...p]:undefined)},release:async()=>unlock()}}}
 },30000)
-afterAll(async()=>db?.close())
+afterAll(async()=>{await native?.close();await db?.close()})
 it('accepted order and purchase to partial receipt, competing reserve, dispatch, delivery, return and reconciliation',async()=>{
  const account=await invoke(createCrmDirectoryHandler,'seller','POST','kind=accounts',{name:'Fictional Company',reference:'QA001'},201)
  const contact=await invoke(createCrmDirectoryHandler,'seller','POST','kind=contacts',{accountId:account.id,name:'Fictional Contact',email:'qa@example.invalid',phone:null},201)
@@ -83,10 +87,21 @@ it('accepted order and purchase to partial receipt, competing reserve, dispatch,
  const pos='id='+item.id+'&locationId='+loc.id
  expect(await invoke(createStockHandler,'operator','GET',pos)).toMatchObject({onHandMinor:'10',availableMinor:'10'})
  const reservation={orderId:order.id,itemId:item.id,locationId:loc.id,unit:'piece',quantityMinor:'7',reservationRef:'QA-res',reason:'Synthetic allocation',confirmed:true}
- // Queue two competing requests at the same time on an explicitly serialized embedded lease.
- const competing=await Promise.all([reservation,{...reservation,reservationRef:'QA-res2'}].map(r=>createReservationHandler(deps('warehouse'))(new Request('https://qa.invalid/reserve?siteId=sa',{method:'POST',headers:{origin:'https://qa.invalid','content-type':'application/json'},body:JSON.stringify(r)}))))
- expect(competing.map(r=>r.status).sort()).toEqual([201,409])
- const reserved=(await competing.find(r=>r.status===201)!.json()).data
+ // Default: serialized single embedded lease. Opt-in native: explicit two-PID barrier.
+ const race=async(inputs:typeof reservation[])=>{
+  native?.beginRace()
+  let competing:Response[]
+  try{competing=await Promise.all(inputs.map(r=>createReservationHandler(deps('warehouse'))(new Request('https://qa.invalid/reserve?siteId=sa',{method:'POST',headers:{origin:'https://qa.invalid','content-type':'application/json'},body:JSON.stringify(r)}))))}
+  finally{if(native)expect(native.endRace()).toBe(2)}
+  expect(competing.map(r=>r.status).sort()).toEqual([201,409])
+  return (await competing.find(r=>r.status===201)!.json()).data
+ }
+ let reserved=await race([reservation,{...reservation,reservationRef:'QA-res2'}])
+ if(native){
+  await invoke(createReservationHandler,'warehouse','PATCH','id='+reserved.reservation.id,{reason:'Release for second independent race',confirmed:true})
+  reserved=await race([{...reservation,reservationRef:'QA-res4'},{...reservation,reservationRef:'QA-res3'}])
+  console.log('Native QA: two independent backend PIDs reached row guard in both contention rounds')
+ }
  expect(reserved.stock).toMatchObject({onHandMinor:'10',reservedMinor:'7',availableMinor:'3'})
  await invoke(createStockHandler,'warehouse','POST',pos,{direction:'out',unit:'piece',quantityMinor:'4',adjustmentRef:'QA invalid',reason:'Reserved amount protected',confirmed:true},409)
  const sh=await invoke(createShipmentHandler,'warehouse','POST','',{reservationId:reserved.reservation.id,assigneeMembershipId:'o',shipmentRef:'QA ship',confirmed:true},201)
@@ -160,7 +175,7 @@ it('internal threshold observations and read-only approval queue preserve indepe
  expect(next.scan.observations.find((o:{rule:string})=>o.rule==='pending_payables')).toMatchObject({observed_count:0,triggered:false})
  await invoke(createManagementAlertsHandler,'manager-b','GET','id='+id,undefined,404,'b')
 })
-it('all-migration recovery restores cross-domain KPIs, alerts and approval history with tenant isolation',async()=>{
+it.skipIf(nativeMode)('all-migration recovery restores cross-domain KPIs, alerts and approval history with tenant isolation',async()=>{
  const originalPool=pool
  const q='from=2026-12-23&to=2026-12-23'
  const expected=await invoke(createManagementHandler,'manager','GET',q)

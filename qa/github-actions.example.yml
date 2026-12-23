@@ -1,0 +1,61 @@
+# TEMPLATE ONLY: kept outside .github/workflows; never starts on push/schedule.
+# Before moving this file into .github/workflows verify repository Actions settings,
+# public visibility, standard runner billing, authorization and disabled deploy hooks.
+name: Brown's Operations disposable synthetic QA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: browns_native_qa
+          POSTGRES_PASSWORD: qa-local-disposable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Locked app dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Test-only temporary native client
+        run: npm install --prefix "$RUNNER_TEMP/browns-native-driver" --no-save --ignore-scripts --no-audit --no-fund pg@8.16.3
+      - name: Native concurrency and synthetic logistics flow
+        env:
+          BROWNS_NATIVE_QA: '1'
+          BROWNS_NATIVE_QA_URL: postgresql://postgres:qa-local-disposable@127.0.0.1:5432/browns_native_qa
+          BROWNS_NATIVE_QA_DRIVER: ${{ runner.temp }}/browns-native-driver
+        run: npx --no-install vitest run src/__tests__/logistics/logistics-flow-e2e.test.ts --maxWorkers=1
+      - name: Browser checks against local built application
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          set -euo pipefail
+          npm run build
+          npm run start -- -H 127.0.0.1 -p 4403 > "$RUNNER_TEMP/browns-next.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:4403/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4403/ >/dev/null
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          node scripts/browser-qa.mjs --after
+      - name: Current runtime dependency advisory check
+        if: always()
+        run: npm audit --omit=dev --audit-level=high

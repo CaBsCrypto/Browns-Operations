@@ -1,0 +1,15 @@
+# Disposable native QA preparation (NOT run)
+No production deployment, recurring workflow, customer data, real provider or additional Vercel usage. GitHub documents free standard hosted runners for public repos: https://docs.github.com/en/actions/concepts/billing-and-usage . PostgreSQL disposable container documentation: https://docs.github.com/en/actions/tutorials/use-containerized-services/create-postgresql-service-containers .
+
+The CI example is not in .github/workflows and has only manual workflow_dispatch. Before enabling: verify Actions settings and organization policies, standard free hosted runner and public repo visibility, no deployment integration on branch, authorize only a single bounded execution. Neither cloud GitHub settings nor CLI authenticated access was available during preparation; no run was started. Pin trusted actions to reviewed commit SHAs before activation. The temporary postgres password in the template is exclusively for the disposable local service and never a live credential.
+
+Native harness reuses actual logistics-flow-e2e rather than creating a second fake domain implementation. It will only connect to an explicitly opted-in localhost ephemeral DB named browns_native_qa at port 5432. It refuses a preexisting operations schema or commercial_qa role and never drops an existing database. Applies all migrations, creates a non-superuser, non-bypass role with random local password, and uses a restricted pool of four. For both competing reservation rounds, two independent PostgreSQL backend PIDs must arrive at the position-guard query before proceeding; one succeeds and one conflicts; after first release repeat reversed submission order. Existing integrated tests check forced audit rollback, partial delivery/returns, tenant isolation, exact availability and KPIs. No native backup/restore claim: embedded recovery test is skipped only in explicit native mode. The ordinary default suite remains embedded and unaffected.
+
+Run in approved fresh disposable QA environment:
+1. Prepare PostgreSQL 16 localhost-only with database browns_native_qa and disposable administrator credential. Never point to existing or remote database.
+2. Install locked app dependencies and a separate temporary pg driver; no lockfile or production dependency changes.
+3. Set BROWNS_NATIVE_QA=1, BROWNS_NATIVE_QA_URL and BROWNS_NATIVE_QA_DRIVER; run the single logistics flow suite. Collect actual server version, pass/fail and two-PID evidence. The helper does not print credentials.
+4. Run existing browser QA script against built localhost app: actual Chromium viewport/keyboard/offline, cache-only-fallback. Browser failure or advisory scan failure is a failed/pending gate, not success.
+5. Record run link, SHA, tests and limitations; no automatic approval or deploy. Even if all pass, physical devices, live identity, independent security review, client and official attendance gates remain.
+
+Prepared 23 Dec 2026; native execution and browser remain unverified. Default embedded regression and typecheck are rechecked after adding the optional harness.
