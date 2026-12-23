@@ -20,7 +20,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-10 | Done (isolated QA) | 833ac81; 6 new, 145 total tests |
 | BO-11 | Done (isolated QA) | fa71ca4; 5 new, 150 total tests |
 | BO-12 | Done (isolated QA) | 5549038; 2 new, 152 total tests |
-| BO-13 | Planned | — |
+| BO-13 | Done (isolated QA) | f746c0b; 4 new, 156 total tests |
 | BO-14 | Planned | — |
 | BO-15 | Planned | — |
 | BO-16 | Planned | — |
@@ -86,3 +86,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-11: Four authenticated self-confirmed mark actions persist with stable sequence, active employee and site binding, separate claimed device and received times, append-only policies and atomic audit. Synthetic session and embedded PostgreSQL; no official attendance, biometric or offline claim. QA: 150 tests passed (5 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base bd50ca34a2d1ca81a6c18de677edcefa9cb8faac; code fa71ca477c918cc73c92d014f445101361b7eee9. Next BO-12 idempotency and receipt recovery.
 
 - BO-12: Immutable request key/digest, scoped unique index, identical replays return same receipt after later transition or time-skew window; mismatched payload conflicts; GET recovery only current employee/site/tenant; atomic audit occurs once. Embedded PostgreSQL and synthetic sessions; native concurrency and actual totem device identity pending. QA: 152 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base c479d7fe8e220a774db8653218540c7cde3e1aec; code 55490389ec3c9f1cb8ab7504e3eb5a610dbe4801. Next BO-13 shared terminal and alternative credentials.
+
+- BO-13: Local /totem HTTP 200; explicit fictitious QR text or profile+code, confirm/cancel, timeout and reset. Server contract verifies terminal and separate credential proof, binds employee/site and records source/device without credentials. Synthetic adapters and embedded PG; no real QR camera or credential issuer, biometric or hardware claims. QA: 156 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 29b02785e8240ceef8f646f25edf69c56262090a; code f746c0b5b60d7e7838cf07320db5a2b0e638c7c8. Next BO-14 history/exceptions.
