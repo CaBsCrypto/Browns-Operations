@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { MODULES, PRODUCT_NAME, type ModuleId } from '@/lib/operations/catalog'
 import { ACTION_LABEL, DEMO_PEOPLE, INITIAL_DEMO, attendanceStatus, availableActions, confirmAttendance, dashboardSummary, selectPerson, simulateVerification, type DemoState } from '@/lib/operations/attendance-demo'
 
@@ -36,7 +37,7 @@ export function OperationsDemo() {
             {[[summary.total,'Personal demo'],[summary.working,'En jornada'],[summary.onBreak,'Descanso'],[summary.events,'Marcaciones de prueba']].map(([value,label])=><div key={label} className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{label}</p><strong className="text-3xl mt-2 block">{value}</strong></div>)}
           </section>
           {['people','access','management'].includes(module) ? <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
-            <div><h3 className="font-bold text-lg">Asistencia · prueba de flujo</h3><p className="text-sm text-slate-600">Selecciona un perfil ficticio, simula una verificación y confirma una acción. No se usa cámara ni datos biométricos.</p></div>
+            <div><h3 className="font-bold text-lg">Asistencia · prueba de flujo</h3><Link href="/totem" className="text-sm text-teal-700 underline">Abrir tótem compartido demo</Link><p className="text-sm text-slate-600">Selecciona un perfil ficticio, simula una verificación y confirma una acción. No se usa cámara ni datos biométricos.</p></div>
             <div className="grid sm:grid-cols-3 gap-2">
               {DEMO_PEOPLE.map(person=><button key={person.id} onClick={()=>setState(s=>selectPerson(s,person.id))} className={'rounded-xl border p-3 text-left '+(state.selected===person.id?'border-teal-600 bg-teal-50':'border-slate-200 hover:bg-slate-50')}><p className="font-semibold text-sm">{person.name}</p><p className="text-xs text-slate-500">{person.area}</p><p className="text-xs font-medium text-teal-700 mt-2">{statusLabel[attendanceStatus(state.events,person.id)]}</p></button>)}
             </div>

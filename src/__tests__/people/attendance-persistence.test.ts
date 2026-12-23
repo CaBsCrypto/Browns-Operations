@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {createAttendanceHandler,allowedMark} from '../../lib/server/people-attendance'
 import type {ApiDependencies} from '../../lib/server/core-api'
+import {createTerminalAttendanceHandler,type TerminalDeps,type VerifiedAlternative} from '../../lib/server/terminal-attendance'
 import {withTenantTransaction} from '../../lib/server/tenant-transaction'
 let db:PGlite,pool:ApiDependencies['pool']
 const now=()=>new Date('2026-12-23T06:00Z')
@@ -13,7 +14,7 @@ const mark=(action:string,extra:Record<string,unknown>={},site='sa',origin='http
 const h=(subject='person-a',org='a')=>createAttendanceHandler({sessions:{readVerifiedSession:async()=>session(subject,org)},pool,now,allowedOrigin:'https://qa.invalid'})
 beforeAll(async()=>{
  db=new PGlite()
- for(const name of ['001_core.sql','002_member_invitation.sql','003_audit_pagination.sql','004_people_directory.sql','005_people_schedule.sql','006_people_attendance.sql','007_attendance_idempotency.sql'])await db.exec(readFileSync('db/migrations/'+name,'utf8'))
+ for(const name of ['001_core.sql','002_member_invitation.sql','003_audit_pagination.sql','004_people_directory.sql','005_people_schedule.sql','006_people_attendance.sql','007_attendance_idempotency.sql','008_terminal_attendance.sql'])await db.exec(readFileSync('db/migrations/'+name,'utf8'))
  await db.exec(`CREATE ROLE attendance_qa NOLOGIN NOSUPERUSER NOBYPASSRLS;
  GRANT USAGE ON SCHEMA operations_core TO attendance_qa;
  GRANT SELECT,UPDATE ON operations_core.organization,operations_core.site,operations_core.membership,operations_core.membership_site,operations_core.employee TO attendance_qa;
@@ -95,5 +96,32 @@ describe('persistent explicit attendance',()=>{
   expect((await a(mark('out'))).status).toBe(409)
   expect((await a(mark('break_end'))).status).toBe(201)
   expect((await a(mark('out'))).status).toBe(201)
+ })
+})
+
+describe('terminal alternative credential boundary (synthetic authorities)',()=>{
+ const terminal={deviceId:'terminal-a',organizationId:'a',siteId:'sa',expiresAt:'2026-12-23T07:00Z',active:true}
+ const proof:VerifiedAlternative={subject:'person-a',employeeId:'ea',organizationId:'a',siteId:'sa',deviceId:'terminal-a',method:'code',expiresAt:'2026-12-23T06:01Z',revoked:false}
+ const deps:()=>TerminalDeps=()=>({pool,now,allowedOrigin:'https://qa.invalid',terminalAuthority:{readVerifiedTerminal:async()=>terminal},verifier:{verify:async input=>input.credential==='fixture-only'?{...proof,method:input.method}:null}})
+ const req=(action:string,extra:Record<string,unknown>={},key:string=randomUUID())=>new Request('https://qa.invalid/terminal',{method:'POST',headers:{origin:'https://qa.invalid','content-type':'application/json','idempotency-key':key},body:JSON.stringify({method:'code',credential:'fixture-only',selectedEmployeeId:'ea',action,confirmed:true,claimedDeviceAt:null,...extra})})
+ it('denies unknown device, bad credential, mismatched profile, stale proof and no confirmation',async()=>{
+  const d=deps()
+  expect((await createTerminalAttendanceHandler({...d,terminalAuthority:{readVerifiedTerminal:async()=>null}})(req('in'))).status).toBe(401)
+  const handler=createTerminalAttendanceHandler(d)
+  expect((await handler(req('in',{credential:'wrong'}))).status).toBe(401)
+  expect((await handler(req('in',{selectedEmployeeId:'ea2'}))).status).toBe(401)
+  expect((await handler(req('in',{confirmed:false}))).status).toBe(400)
+  expect((await createTerminalAttendanceHandler({...d,verifier:{verify:async()=>({...proof,expiresAt:'2026-12-23T05:59Z'})}})(req('in'))).status).toBe(401)
+  expect((await createTerminalAttendanceHandler({...d,verifier:{verify:async()=>({...proof,deviceId:'other'})}})(req('in'))).status).toBe(401)
+ })
+ it('binds verified alternative to current employee and records terminal provenance once',async()=>{
+  const handler=createTerminalAttendanceHandler(deps()),key=randomUUID()
+  const spoof=await createTerminalAttendanceHandler({...deps(),verifier:{verify:async()=>({...proof,subject:'person-a2'})}})(req('in'))
+  expect(spoof.status).toBe(404)
+  const first=await handler(req('in',{},key));expect(first.status).toBe(201)
+  const data=await first.json();expect(data.data).toMatchObject({employeeId:'ea',siteId:'sa',source:'terminal_code',terminalId:'terminal-a'})
+  const replay=await handler(req('in',{},key));expect(replay.status).toBe(200);expect(await replay.json()).toEqual(data)
+  const out=await handler(req('out',{method:'qr',selectedEmployeeId:null}));expect(out.status).toBe(201)
+  expect((await out.json()).data).toMatchObject({source:'terminal_qr',terminalId:'terminal-a'})
  })
 })
