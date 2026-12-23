@@ -1,0 +1,5 @@
+# People: isolated operational directory
+
+## BO-09: minimum employee record
+
+The employee relation uses composite company/site and optional membership references (migration 004). Only operational alias/name, code, site, active status and internal membership ID are stored; no RUT, compensation, health information, facial descriptors, fingerprints or photos. HR may create or deactivate employees only for authorized active sites. Directory reads are site-scoped and list active records only; minimum projection excludes membership links. Codes are unique per company, membership links are optional and must point to current authorized members of that site. Deactivation preserves the record and audit; it is not a deletion or an authorization revocation. Membership revocation is handled independently in Core. Mutations require configured same-origin requests and exact input keys. API tests use trusted synthetic sessions and actual embedded PostgreSQL; client deployment, real authentication/DB, tenant-wide scalable directory paging, employee self-service, and production HR controls remain pending. No actual labor records or biometric data.
