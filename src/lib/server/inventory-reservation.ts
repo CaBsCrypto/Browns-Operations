@@ -17,10 +17,11 @@ export function createReservationHandler(deps:Deps){
    const {siteId,id,q}=documentScope(request,['orderId'])
    const orderFilter=q.get('orderId');if(orderFilter!==null&&!validId(orderFilter))throw new ApiFault(400)
    if(request.method==='GET')return apiSuccess(await authorizedApi(request,{action:'stock:read',siteId},deps,async(sql,ctx)=>{
-    const rows=(await sql.query<Reservation&{released:boolean}>(`SELECT ${cols},EXISTS(SELECT 1 FROM operations_core.inventory_reservation_release x WHERE x.organization_id=r.organization_id AND x.reservation_id=r.id) AS released
+    const rows=(await sql.query<Reservation&{released:boolean;dispatched:boolean}>(`SELECT ${cols},EXISTS(SELECT 1 FROM operations_core.inventory_reservation_release x WHERE x.organization_id=r.organization_id AND x.reservation_id=r.id) AS released,
+     EXISTS(SELECT 1 FROM operations_core.logistics_shipment s JOIN operations_core.logistics_shipment_event e ON e.organization_id=s.organization_id AND e.shipment_id=s.id WHERE s.organization_id=r.organization_id AND s.reservation_id=r.id AND e.event_kind='dispatch') AS dispatched
      FROM operations_core.inventory_reservation r WHERE organization_id=$1 AND site_id=$2 AND ($3::text IS NULL OR id=$3) AND ($4::text IS NULL OR order_id=$4) ORDER BY reserved_at DESC,id LIMIT 200`,[ctx.organizationId,siteId,id,orderFilter])).rows
     if(id&&!rows.length)throw new ApiFault(404)
-    return {reservations:rows.map(r=>({...view(r),status:r.released?'released':'active'}))}
+    return {reservations:rows.map(r=>({...view(r),status:r.dispatched?'dispatched':r.released?'released':'active'}))}
    }))
    if(orderFilter!==null)throw new ApiFault(400)
    requireSameOrigin(request,deps.allowedOrigin)
@@ -60,6 +61,8 @@ export function createReservationHandler(deps:Deps){
     await lockPosition(sql,p)
     const prev=(await sql.query<{reason:string;released_by:string}>('SELECT reason,released_by FROM operations_core.inventory_reservation_release WHERE organization_id=$1 AND reservation_id=$2',[org,id])).rows[0]
     if(prev){if(prev.reason!==reason||prev.released_by!==ctx.subject)throw new ApiFault(409);return {reservationId:id,replay:true,stock:await stockView(sql,p)}}
+    if((await sql.query(`SELECT s.id FROM operations_core.logistics_shipment s WHERE s.organization_id=$1 AND s.reservation_id=$2 AND NOT EXISTS(
+     SELECT 1 FROM operations_core.logistics_shipment_event e WHERE e.organization_id=s.organization_id AND e.shipment_id=s.id AND e.event_kind='cancel')`,[org,id])).rows.length)throw new ApiFault(409)
     await sql.query('INSERT INTO operations_core.inventory_reservation_release(organization_id,reservation_id,site_id,reason,released_by) VALUES($1,$2,$3,$4,$5)',[org,id,siteId,reason,ctx.subject])
     await auditDomain(sql,org,ctx.subject,'stock:write','inventory_reservation_release',id)
     return {reservationId:id,replay:false,stock:await stockView(sql,p)}
