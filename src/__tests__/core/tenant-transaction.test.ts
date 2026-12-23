@@ -58,6 +58,25 @@ describe('transaction boundary with actual embedded PostgreSQL RLS',()=>{
     }
     expect(connect).not.toHaveBeenCalled()
   })
+  it('forces read committed regardless of the connection default',async()=>{
+    await db.query("SET default_transaction_isolation = 'repeatable read'")
+    try{
+      const r=await withTenantTransaction(pool,session(),sql=>sql.query("SHOW transaction_isolation"),now)
+      expect(r.rows).toEqual([{transaction_isolation:'read committed'}])
+    }finally{await db.query("RESET default_transaction_isolation")}
+  })
+  it('rejects definer-owned view introduced in operations schema',async()=>{
+    await db.exec('RESET ROLE; CREATE VIEW operations_core.unsafe_view AS SELECT id FROM operations_core.site; SET ROLE runtime_tx;')
+    try{
+      await expect(withTenantTransaction(pool,session(),sites,now)).rejects.toThrow('UNSAFE_CONNECTION')
+      expect(release).toHaveBeenLastCalledWith(true)
+    }finally{await db.exec('RESET ROLE; DROP VIEW operations_core.unsafe_view; SET ROLE runtime_tx;')}
+  })
+  it('rejects runtime role with schema creation rights',async()=>{
+    await db.exec('RESET ROLE; GRANT CREATE ON SCHEMA operations_core TO runtime_tx; SET ROLE runtime_tx;')
+    try{await expect(withTenantTransaction(pool,session(),sites,now)).rejects.toThrow('UNSAFE_CONNECTION')}
+    finally{await db.exec('RESET ROLE; REVOKE CREATE ON SCHEMA operations_core FROM runtime_tx; SET ROLE runtime_tx;')}
+  })
   it('rejects an elevated role, and attempts no domain query',async()=>{
     const run=vi.fn(sites)
     await db.exec('RESET ROLE')
@@ -104,7 +123,7 @@ describe('pool failure handling (synthetic driver)',()=>{
     expect(f.release).toHaveBeenCalledWith(true)
   })
   it('discards if transaction cannot begin',async()=>{
-    const f=broken('BEGIN')
+    const f=broken('BEGIN ISOLATION LEVEL READ COMMITTED')
     await expect(withTenantTransaction(f.pool,session(),async()=>42,now)).rejects.toThrow('driver error')
     expect(f.release).toHaveBeenCalledWith(true)
   })

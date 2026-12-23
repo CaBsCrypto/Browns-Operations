@@ -19,10 +19,13 @@ export class TenantTransactionError extends Error {
 
 // Runtime role must be below the migrations owner and unable to bypass RLS.
 // This is a defense-in-depth check, not a replacement for DB role provisioning.
-const roleCheck = `SELECT r.rolsuper OR r.rolbypassrls OR
+const roleCheck = `SELECT r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR has_schema_privilege(current_user,'operations_core','CREATE') OR
   EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname='operations_core' AND c.relkind IN ('r','p')
     AND (pg_has_role(current_user,c.relowner,'MEMBER') OR NOT c.relrowsecurity OR NOT c.relforcerowsecurity))
+  OR EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='operations_core' AND c.relkind IN ('v','m')
+    AND (c.relkind='m' OR pg_has_role(current_user,c.relowner,'MEMBER') OR NOT coalesce(c.reloptions @> ARRAY['security_invoker=true'],false)))
   AS unsafe
   FROM pg_roles r WHERE r.rolname=current_user`
 
@@ -56,7 +59,9 @@ export async function withTenantTransaction<T>(
       discard = true
       throw new TenantTransactionError('UNSAFE_CONNECTION')
     }
-    await connection.query('BEGIN')
+    // Explicit snapshot semantics: after a row-lock wait subsequent reads must see
+    // committed reservations, receipts and settlements, not a stale pool default.
+    await connection.query('BEGIN ISOLATION LEVEL READ COMMITTED')
     began = true
     const roles = await connection.query<{unsafe:boolean}>(roleCheck)
     if (roles.rows.length !== 1 || roles.rows[0].unsafe !== false) {

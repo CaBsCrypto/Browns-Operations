@@ -160,3 +160,26 @@ it('internal threshold observations and read-only approval queue preserve indepe
  expect(next.scan.observations.find((o:{rule:string})=>o.rule==='pending_payables')).toMatchObject({observed_count:0,triggered:false})
  await invoke(createManagementAlertsHandler,'manager-b','GET','id='+id,undefined,404,'b')
 })
+it('all-migration recovery restores cross-domain KPIs, alerts and approval history with tenant isolation',async()=>{
+ const originalPool=pool
+ const q='from=2026-12-23&to=2026-12-23'
+ const expected=await invoke(createManagementHandler,'manager','GET',q)
+ const expectedQueue=await invoke(createApprovalQueueHandler,'manager','GET','')
+ const expectedAlerts=await invoke(createManagementAlertsHandler,'manager','GET','')
+ const schemas=(await db.query<{relname:string;relkind:string;relrowsecurity:boolean;relforcerowsecurity:boolean;reloptions:string[]|null}>(`SELECT c.relname,c.relkind,c.relrowsecurity,c.relforcerowsecurity,c.reloptions FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='operations_core' AND c.relkind IN ('r','p','v','m')`)).rows
+ expect(schemas.filter(s=>s.relkind==='r'||s.relkind==='p').length).toBeGreaterThan(40)
+ expect(schemas.every(s=>s.relkind==='v'?s.reloptions?.includes('security_invoker=true'):s.relkind!=='m'&&s.relrowsecurity&&s.relforcerowsecurity)).toBe(true)
+ const archive=await db.dumpDataDir('gzip',true)
+ const restored=new PGlite({loadDataDir:archive})
+ try{
+  await restored.waitReady;await restored.exec('SET ROLE commercial_qa')
+  pool={connect:async()=>({query:<T>(sql:string,p?:readonly unknown[])=>restored.query<T>(sql,p?[...p]:undefined),release:async()=>{}})}
+  expect(await invoke(createManagementHandler,'manager','GET',q)).toEqual(expected)
+  expect(await invoke(createApprovalQueueHandler,'manager','GET','')).toEqual(expectedQueue)
+  expect(await invoke(createManagementAlertsHandler,'manager','GET','')).toEqual(expectedAlerts)
+  expect((await invoke(createManagementHandler,'manager-b','GET',q,undefined,200,'b')).finance).toEqual([])
+  expect((await restored.query('SELECT source_id FROM operations_core.inventory_kardex')).rows).toEqual([])
+  expect((await restored.query('SELECT id FROM operations_core.inventory_active_reservation')).rows).toEqual([])
+  expect((await restored.query('SELECT id FROM operations_core.attendance_event')).rows).toEqual([])
+ }finally{pool=originalPool;await restored.close()}
+},30000)
