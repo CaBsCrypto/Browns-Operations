@@ -41,3 +41,7 @@ The one-to-one boundary calls only a selected-identity provider integration (no 
 ## BO-18: physical device gate (blocked)
 
 See [DEVICE-QA.md](DEVICE-QA.md) for the private-device protocol and evidence requirements. No physical camera/volunteer/PAD or real QR/code issuer test was executed. The synthetic test suite remains separate from physical validation.
+
+## BO-19: synthetic end-to-end journey
+
+`attendance-flow-e2e.test.ts` exercises the same embedded database across member invitation/acceptance, employee link, schedule, denied terminal credential and unconfirmed action, accepted terminal entry, simulated transport loss before request and after committed break start, replay of same key, break end/exit, four-event history, correction request and independent HR approval, reconciled report and other-company isolation. `pending-mark.ts` is a pure client transport contract preserving one confirmed immutable request across uncertainty; it does not store records locally, perform background sync or wire an endpoint. Synthetic identity/device authorities are explicit, no real face, clock, device, network outage or browser-to-live-database test. Physical gate BO-18 and real platform gate BO-08 remain blocked. No claim of official labor record, accuracy or production release.
