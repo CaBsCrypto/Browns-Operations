@@ -6,7 +6,7 @@ export type Role = typeof ROLES[number]
 export const ACTIONS = [
   'organization:read','organization:configure','members:manage','sites:manage',
   'people:directory','people:manage','attendance:self','attendance:review',
-  'access:read','access:manage','crm:read','crm:write','work:read','work:write',
+  'access:read','access:manage','crm:read','crm:write','work:read','work:write','work:evidence:read',
   'finance:read','finance:write','stock:read','stock:write','logistics:read','logistics:write',
   'management:aggregate','audit:read','integrations:manage',
 ] as const
@@ -17,10 +17,10 @@ const grant: Record<Role, readonly Action[]> = {
   hr: ['organization:read','people:directory','people:manage','attendance:review','attendance:self'],
   security: ['organization:read','access:read','access:manage','attendance:self'],
   sales: ['organization:read','crm:read','crm:write','work:read','attendance:self'],
-  operations: ['organization:read','work:read','work:write','stock:read','logistics:read','logistics:write','attendance:self'],
+  operations: ['organization:read','work:read','work:write','work:evidence:read','stock:read','logistics:read','logistics:write','attendance:self'],
   warehouse: ['organization:read','stock:read','stock:write','logistics:read','logistics:write','attendance:self'],
   finance: ['organization:read','finance:read','finance:write','management:aggregate','attendance:self'],
-  manager: ['organization:read','people:directory','work:read','management:aggregate','attendance:self'],
+  manager: ['organization:read','people:directory','work:read','work:evidence:read','management:aggregate','attendance:self'],
   employee: ['organization:read','attendance:self'],
   // Support rights must be narrow and time-bound. No customer records, biometrics or financial data.
   support: ['organization:read'],
