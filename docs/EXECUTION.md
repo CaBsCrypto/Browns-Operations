@@ -32,7 +32,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-22 | Done (isolated QA) | 8023bed; 5 new, 192 total tests |
 | BO-23 | Done (isolated QA) | ddf5c00; 4 new, 196 total tests |
 | BO-24 | Done (isolated QA) | 768e8e4; 4 new, 200 total tests |
-| BO-25 | Planned | — |
+| BO-25 | Done (isolated QA) | 26cd8fd; 4 new, 204 total tests |
 | BO-26 | Planned | — |
 | BO-27 | Planned | — |
 | BO-28 | Planned | — |
@@ -110,3 +110,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-23: Confirmed evidence reference and sales permission, latest unexpired quote line reconciliation, unique order + immutable acceptance + won pipeline + histories in transaction. Replay returns existing order; competing acceptance conflicts; forced rollback tested. Synthetic evidence only, no external acceptance or payment. QA: 196 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 376350475c5041098a80010fa7e02eb39d94d0c5; code ddf5c0002c991c87231dabd71d433605a1ad4a51. Next BO-24 work planning and assignments.
 
 - BO-24: Order owner, due dates, bounded tasks, active site operations membership and explicit assignment/reassignment history. Order row lock and revision checks; start/complete only by assignee; no automatic closing. Work projection excludes amounts. Embedded PostgreSQL synthetic QA. QA: 200 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 1fd587df51585cc8d07204e5ebf729fee17e4af9; code 768e8e4e4b2398a01ebb088f7457e8e2ff60c685. Next BO-25 evidence and incidents.
+
+- BO-25: Scoped text-only synthetic attachment metadata/content digest and safe download, immutable evidence, owner/assignee upload and distinct manager/operations evidence-read grant; sales denied. Incidents block work until owner resolves last open incident, restores previous stage, no auto-close. Synthetic QA only. QA: 204 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base bfc69b3fe74447fc0b56b1ecb3439038a3c90a58; code 26cd8fd1248ac0dbaeec4813002a8ca9ba4f0814. Next BO-26 separate approval and close/reopen.
