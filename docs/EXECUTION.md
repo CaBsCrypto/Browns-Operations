@@ -44,11 +44,11 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-34 | Done (isolated QA) | 4b79645; 3 new, 229 total tests |
 | BO-35 | Done (isolated QA) | cb1f3dc; 2 new, 231 total tests |
 | BO-36 | Done (isolated QA) | fad78ec; 2 new, 233 total tests |
-| BO-37 | Partial (native concurrency pending) | 14fde10; 2 new, 235 total tests |
+| BO-37 | Done (native PostgreSQL QA) | c2bb5f5; PostgreSQL 16.16, two distinct backend PIDs in both race rounds |
 | BO-38 | Done (isolated QA) | 5a18f65; 2 new, 237 total tests |
 | BO-39 | Done (isolated QA) | 782ac9c; 2 new, 239 total tests |
 | BO-40 | Done (isolated QA) | 3b225ee; 2 new, 241 total tests |
-| BO-41 | Partial (native concurrency pending) | 4c83287; 1 new, 242 total tests |
+| BO-41 | Done (native PostgreSQL QA) | c2bb5f5; 2 native tests passed, 1 embedded-only restore skipped |
 | BO-42 | Done (isolated QA) | a92a10b; 0 new, 242 total tests |
 | BO-43 | Done (isolated QA) | b6389c3; 1 new, 243 total tests |
 | BO-44 | Done (isolated QA) | f923421; 3 new, 246 total tests |
@@ -162,3 +162,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-50: Second tenant onboarding, support, cost controls, actual provider and release acceptance checklist prepared; synthetic isolation is not second customer onboarding. Blocked by real first pilot and go/no-go. Docs-only commit 1fe08b189db2a314fe43db4ed8bd8210a405a532; unchanged code from 54ebcbc94a5da6e0edc6a7b92c9bf337887535df retains 256 tests passed, typecheck/build/local HTTP 200 at BO-47. No production release. Final status 41/50 completed in isolated QA; 9 gates pending (08,18,37,41,46,47,48,49,50). Stop autonomous recurring loop until real external inputs or test environment authorized; do not claim 50/50.
 
 - Follow-up BO-37/41/46/47 (23 Dec, 07:50 Santiago): Prepared opt-in native PostgreSQL harness reusing actual logistics flow, independent backend PID barrier and reversed competing reservations, local-only disposable database safety, workflow_dispatch example intentionally outside .github/workflows. No job started, settings unavailable (connector lacks permissions endpoint; CLI/browser not signed in); no active workflow, no deployment, no real data or cost. Default embedded regression 256/47, typecheck and build verified; native and browser evidence remain pending, no completion count change. Code 473c4060db5f214b029bffb223e384c57de3ec53; base bd640ffde0ff2ad6c4eca39b3c47115be6785353.
+
+- Follow-up BO-37/41/47 (23 Dec, afternoon Santiago): Clean checkout c2bb5f52ebb36a1f92d3999ecf697f0c193dec30, separate test-only pg driver and pinned registry package @embedded-postgres/linux-x64@16.16.0-beta.19 supplied PostgreSQL 16.16 native binaries. Fresh localhost-only disposable DB, no pre-existing listener, TCP only (Unix sockets unavailable), SCRAM; server stopped/port freed after test. Actual logistics-flow-e2e: 2 passed, 1 intentional embedded-only restore skip; two distinct backend PIDs reached row guard in both competing rounds. Accepted quote/order, partial receipt, competing reservation/release, dispatch, forced rollback, delivery, return and reconciliation checked with synthetic data; tenant isolation/threshold/approval queries checked. BO-37/41 native concurrency gates accepted in local QA. npm audit --omit=dev --audit-level=high exit 0, reported zero production-dependency vulnerabilities at tested lockfile; not independent security audit or native backup/restore. No Actions run or deployment.
+
+- Follow-up BO-42/46: management dashboard connected through an explicit loopback-only development QA route to the actual aggregate handler and all migrations in disposable in-memory PGlite. Fictional people, lead, stocked position and unmatched CLP 2500 cash; no live customer, order/dispatch or business transaction. Direct local HTTP 200, other tenant site HTTP 404; production QA route HTTP 503 even with opt-in flag, no QA button. Validated UI response schema, unavailable snapshot fallback and malformed finance rejection. 262/262 tests across 49 files (six additional), typecheck and optimized build passed. Code 74467679d8ad6fcc1efe59522843b8c0cfeeb1d7; base c2bb5f52ebb36a1f92d3999ecf697f0c193dec30. Status 43/50 completed in lab, 7 pending (08,18,46,47,48,49,50). Production remains NO-GO and authenticated private staging still pending.

@@ -1,4 +1,4 @@
-# Disposable native QA preparation (NOT run)
+# Disposable native QA (local run; GitHub Actions not activated)
 No production deployment, recurring workflow, customer data, real provider or additional Vercel usage. GitHub documents free standard hosted runners for public repos: https://docs.github.com/en/actions/concepts/billing-and-usage . PostgreSQL disposable container documentation: https://docs.github.com/en/actions/tutorials/use-containerized-services/create-postgresql-service-containers .
 
 The CI example is not in .github/workflows and has only manual workflow_dispatch. Before enabling: verify Actions settings and organization policies, standard free hosted runner and public repo visibility, no deployment integration on branch, authorize only a single bounded execution. Neither cloud GitHub settings nor CLI authenticated access was available during preparation; no run was started. Pin trusted actions to reviewed commit SHAs before activation. The temporary postgres password in the template is exclusively for the disposable local service and never a live credential.
@@ -12,7 +12,7 @@ Run in approved fresh disposable QA environment:
 4. Run existing browser QA script against built localhost app: actual Chromium viewport/keyboard/offline, cache-only-fallback. Browser failure or advisory scan failure is a failed/pending gate, not success.
 5. Record run link, SHA, tests and limitations; no automatic approval or deploy. Even if all pass, physical devices, live identity, independent security review, client and official attendance gates remain.
 
-Prepared 23 Dec 2026; native execution and browser remain unverified. Default embedded regression and typecheck are rechecked after adding the optional harness.
+23 Dec 2026: Native PostgreSQL 16.16 executed successfully in an isolated local disposable instance on clean c2bb5f5 (2 passed, 1 embedded-only skip; two PIDs in both contention rounds; server stopped). GitHub Actions template remains inert. See docs/EXECUTION.md for evidence. Browser gate remains open.
 
 ### Explicit local management dashboard QA
 Only on a development machine with dependencies installed, run
