@@ -26,7 +26,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-16 | Done (isolated QA) | 5283365; 5 new, 169 total tests |
 | BO-17 | Done (isolated QA) | c8d9b0d; 6 new, 175 total tests |
 | BO-18 | Blocked (physical device/participant) | 3cc805c; 0 new, 175 total tests |
-| BO-19 | Planned | — |
+| BO-19 | Done (isolated QA) | e0226e6; 2 new, 177 total tests |
 | BO-20 | Planned | — |
 | BO-21 | Planned | — |
 | BO-22 | Planned | — |
@@ -98,3 +98,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-17: Opt-in self-consent with explicit version, expiry, withdrawal and two independent alternatives. One-to-one provider boundary verifies selected scope, challenge, consent and liveness evidence; refreshes consent and returns ephemeral result, not a mark. No imagery/templates/models or production proof; synthetic tests only. QA: 175 tests passed (6 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 49f0214a0e2c87cd3600dcb7365f6bed9dde233c; code c8d9b0df9f139de27b37633490058bbf8e0823c4. Next BO-18 physical device test matrix.
 
 - BO-18: Physical PC/Android, consent, PAD, QR/code and data handling acceptance matrix plus sample 20-attempt protocol prepared. No device/participant/real credential engine available; actual physical validation BLOCKED. Docs-only change; last verified unchanged code suite remains 175 tests. Continue BO-19 synthetic QA; not a physical acceptance pass. QA: 175 tests passed (0 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 1ba4038bdf09d81255d3397f162c87561f2b2c3b; code 3cc805cccd7b47c931974fd4387a5713ed836685. Next BO-19 synthetic end-to-end attendance QA.
+
+- BO-19: Single actual embedded PG fixture drives invite→accept→employee→shift→terminal rejection/confirmation→network loss before and after committed request→idempotent recovery→four punches→correction→HR report→tenant isolation. Pure client pending-state contract, no real offline storage or network/physical test. BO-08 and BO-18 release gates remain open. QA: 177 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base aec35c29ee7ea0750b32e294438fe2420cd0b071; code e0226e6428771a765b5d8af1aecaeb07047abcb3. Next BO-20 CRM accounts and contacts.
