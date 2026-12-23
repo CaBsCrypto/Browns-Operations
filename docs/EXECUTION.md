@@ -27,7 +27,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-17 | Done (isolated QA) | c8d9b0d; 6 new, 175 total tests |
 | BO-18 | Blocked (physical device/participant) | 3cc805c; 0 new, 175 total tests |
 | BO-19 | Done (isolated QA) | e0226e6; 2 new, 177 total tests |
-| BO-20 | Planned | — |
+| BO-20 | Done (isolated QA) | 530341b; 5 new, 182 total tests |
 | BO-21 | Planned | — |
 | BO-22 | Planned | — |
 | BO-23 | Planned | — |
@@ -100,3 +100,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-18: Physical PC/Android, consent, PAD, QR/code and data handling acceptance matrix plus sample 20-attempt protocol prepared. No device/participant/real credential engine available; actual physical validation BLOCKED. Docs-only change; last verified unchanged code suite remains 175 tests. Continue BO-19 synthetic QA; not a physical acceptance pass. QA: 175 tests passed (0 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 1ba4038bdf09d81255d3397f162c87561f2b2c3b; code 3cc805cccd7b47c931974fd4387a5713ed836685. Next BO-19 synthetic end-to-end attendance QA.
 
 - BO-19: Single actual embedded PG fixture drives invite→accept→employee→shift→terminal rejection/confirmation→network loss before and after committed request→idempotent recovery→four punches→correction→HR report→tenant isolation. Pure client pending-state contract, no real offline storage or network/physical test. BO-08 and BO-18 release gates remain open. QA: 177 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base aec35c29ee7ea0750b32e294438fe2420cd0b071; code e0226e6428771a765b5d8af1aecaeb07047abcb3. Next BO-20 CRM accounts and contacts.
+
+- BO-20: Own account/contact entities, normalized site/company duplicate checks, safe filters and edits, audit without contact payload; CRM scoped permissions and cross-tenant rejects. Synthetic contact values in embedded DB; no outreach. QA: 182 tests passed (5 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base ac29d9a76e9cbf4a89a15a9f7c7572b282ccb208; code 530341bfe0aafc5198ce28ee63af47ab4a1e6c29. Next BO-21 prospects and opportunity pipeline.
