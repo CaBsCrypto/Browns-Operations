@@ -16,7 +16,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-06 | Done (isolated QA) | 4d149cd; 6 new, 125 total tests |
 | BO-07 | Done (isolated QA) | 34fe2e7; 6 new, 131 total tests |
 | BO-08 | Partial (external release gate blocked) | be7804a; 3 new, 134 total tests |
-| BO-09 | Planned | — |
+| BO-09 | Done (isolated QA) | fcb88a0; 5 new, 139 total tests |
 | BO-10 | Planned | — |
 | BO-11 | Planned | — |
 | BO-12 | Planned | — |
@@ -78,3 +78,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-07: Owner/admin audit handler uses tenant scope, bounded filters and stable microsecond time/ID pagination; append-only database permissions tested. New composite index not yet measured on production workload. No live API provider. QA: 131 tests passed (6 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 2ec5af8015f387ae3984ac0bd3315152ace36938; code 34fe2e7086a13c83665a477e5d9863110074e1f5. Next BO-08 platform QA gate.
 
 - BO-08: Restored synthetic PostgreSQL snapshot into independent PGlite; verified original rows, RLS, immutable audit and synthetic session-store-to-credential-to-handler flow. BLOCKED for full acceptance: real identity provider/session, deployed QA pool, native restore, independent security review. Continue independent module development; no pilot or production claim. QA: 134 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base e1a062af4135e9908df2b760357e45941a1b2dc2; code be7804a62e1d71154f12db0c3726568c4b5b9648. Next BO-09 People directory (independent isolated QA).
+
+- BO-09: HR creates and deactivates minimal employee records; directory reads authorized by site, cross-tenant membership references denied, duplicate codes scoped to company, audit retains original deactivation. Request→handler→embedded PostgreSQL→Response tests; no sensitive labor or biometric data. BO-08 live release gate remains blocked. QA: 139 tests passed (5 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base b7a920e964e4d1495b750a2bb59eac7ca2649767; code fcb88a0e7ad76dee929753828081d3e6403f9574. Next BO-10 shifts and calendar.
