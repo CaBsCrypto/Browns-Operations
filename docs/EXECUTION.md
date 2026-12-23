@@ -38,7 +38,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-28 | Done (isolated QA) | c44c0af; 4 new, 213 total tests |
 | BO-29 | Done (isolated QA) | ddbd021; 3 new, 216 total tests |
 | BO-30 | Done (isolated QA) | 2c8a3dd; 3 new, 219 total tests |
-| BO-31 | Planned | — |
+| BO-31 | Done (isolated QA) | e9a73d9; 3 new, 222 total tests |
 | BO-32 | Planned | — |
 | BO-33 | Planned | — |
 | BO-34 | Planned | — |
@@ -122,3 +122,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-29: Scoped finance-only immutable receivable from locked accepted order, exact amount and currency, one order and normalized external document reference, strict issue/due dates and filters. No real invoice, DTE, revenue recognition or cash movement. Embedded PG QA. QA: 216 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base fdd8ef1c1fe3eaf0f59b00454195ae13f0f7c064; code ddbd0215b73f14e4444af963b8d362575e9eef36. Next BO-30 expenses and payables with separate approval.
 
 - BO-30: Categorized exact-currency expense/document with dates, pending queue and site-scoped distinct manager decision. Immutable approval/rejection and original document, self-approval even after role change denied, finance-only history. No real vendor or payment. QA: 219 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 23bb957960b0f840efe26df38a7e70fbabc35c07; code 2c8a3dd84e298832c9eeb564f8ebd1736dd3c0c2. Next BO-31 partial payments and reversals.
+
+- BO-31: Approved obligation, exact currency amount, document settlement guard row lock, canonical digest/idempotency, unique external reference, full immutable reversal of original only once; balance and history from one GET snapshot. Synthetic QA for AR/AP, mismatch/overpay/duplicate/role/scope. No bank transfers or actual cash proof; native concurrency still needs QA. QA: 222 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base acf5f2d63eb50334ee2f094167ae3064bda6f293; code e9a73d947b2d93ab52bb31a72d867a42c82d3956. Next BO-32 cash movements and reconciliation.
