@@ -2,12 +2,12 @@ import {randomUUID} from 'node:crypto'
 import {ApiFault,apiError,apiSuccess,authorizedApi,readJsonObject,validId,type ApiDependencies} from './core-api'
 import {requireSameOrigin,exactFields,plainText,auditDomain,domainFault} from './crm-input'
 import type {SqlExecutor} from './tenant-transaction'
-export type Currency='CLP'|'USD'
+import {isCurrency,parseMinor,checkedMinor,multiplyMinor,MoneyError,type Currency} from '../finance/money'
+export type {Currency} from '../finance/money'
 type Deps=ApiDependencies&{allowedOrigin:string}
 type Quote={id:string;opportunity_id:string;currency:Currency}
 type Version={revision:number;valid_until:Date|string;total_minor:string;created_at:Date|string}
 type Line={line_no:number;description:string;quantity:number;unit_minor:string;total_minor:string}
-const limit=999999999999999999n
 function quoteLines(value:unknown){
  if(!Array.isArray(value)||value.length<1||value.length>100)throw new ApiFault(400)
  let sum=0n
@@ -15,10 +15,11 @@ function quoteLines(value:unknown){
   if(!item||typeof item!=='object'||Array.isArray(item))throw new ApiFault(400)
   exactFields(item,['description','quantity','unitMinor'])
   const description=plainText(item.description,240),quantity=item.quantity,amount=item.unitMinor
-  if(typeof quantity!=='number'||!Number.isInteger(quantity)||quantity<1||quantity>100000||typeof amount!=='string'||! /^(0|[1-9]\d{0,17})$/.test(amount))throw new ApiFault(400)
-  const total=BigInt(quantity)*BigInt(amount)
-  sum+=total;if(total>limit||sum>limit)throw new ApiFault(400)
-  return {lineNo:i+1,description,quantity,unitMinor:amount,totalMinor:total.toString()}
+  try{
+   const totalMinor=multiplyMinor(amount,quantity)
+   sum+=parseMinor(totalMinor);checkedMinor(sum)
+   return {lineNo:i+1,description,quantity,unitMinor:amount,totalMinor}
+  }catch(error){if(error instanceof MoneyError)throw new ApiFault(400);throw error}
  })
  return {lines,totalMinor:sum.toString()}
 }
@@ -64,7 +65,7 @@ export function createQuoteHandler(deps:Deps){
    requireSameOrigin(request,deps.allowedOrigin)
    const input=await readJsonObject(request,64_000)
    exactFields(input,create?['opportunityId','currency','validUntil','lines']:['expectedRevision','validUntil','lines'])
-   if(create&&(typeof input.opportunityId!=='string'||!validId(input.opportunityId)||(input.currency!=='CLP'&&input.currency!=='USD')))throw new ApiFault(400)
+   if(create&&(typeof input.opportunityId!=='string'||!validId(input.opportunityId)||!isCurrency(input.currency)))throw new ApiFault(400)
    if(!create&&(!Number.isInteger(input.expectedRevision)||Number(input.expectedRevision)<1))throw new ApiFault(400)
    const {lines,totalMinor}=quoteLines(input.lines)
    const validUntil=validity(input.validUntil,(deps.now??(()=>new Date()))())
