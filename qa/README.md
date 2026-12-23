@@ -24,3 +24,16 @@ in site A. Site B is inaccessible. A fictional lead, inventory adjustment and un
 is hidden without opt-in; production route returns 503 even with the variable
 set. Do not bind this dev server to another interface or proxy it publicly.
 No real provider, native database, or persistent identity data is involved.
+
+### Local CRM workflow
+Run `BROWNS_LOCAL_CRM_QA=1 npm run dev -- --hostname 127.0.0.1 --port 4486`,
+then open `http://127.0.0.1:4486/crm`. Create a fictional opportunity,
+filter by title, move its stage, view its actual domain history, and reload SQL.
+The runtime uses an embedded process-local database and a fixed synthetic sales
+identity. It supports at most 200 requests before requiring a server restart;
+all data is lost on restart (or dev-runtime reload). The local origin is
+validated before forwarding to the unchanged HTTPS-only domain handler.
+Production and non-opt-in requests are denied; never proxy or expose this
+dev server outside loopback. No customer/personal data, real identity,
+external DB or actual commercial actions. The management dashboard uses a separate disposable fixture; its KPI values do
+not reflect CRM QA creates or stage updates.
