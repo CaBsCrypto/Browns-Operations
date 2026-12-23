@@ -2,6 +2,7 @@
 import {PGlite} from '@electric-sql/pglite'
 import {beforeAll,afterAll,it,expect} from 'vitest'
 import {readFileSync,readdirSync} from 'node:fs'
+import {createApprovalQueueHandler} from '../../lib/server/management-alerts'
 import {createCrmDirectoryHandler} from '../../lib/server/crm-directory'
 import {createPipelineHandler} from '../../lib/server/crm-pipeline'
 import {createQuoteHandler} from '../../lib/server/crm-quotes'
@@ -30,6 +31,7 @@ beforeAll(async()=>{
  GRANT SELECT,UPDATE ON operations_core.organization,operations_core.site,operations_core.membership,operations_core.membership_site TO commercial_qa;
  GRANT SELECT,INSERT,UPDATE ON operations_core.crm_account,operations_core.crm_contact,operations_core.crm_opportunity,operations_core.work_order,operations_core.work_task,operations_core.work_incident TO commercial_qa;
  GRANT SELECT,INSERT ON operations_core.crm_quote,operations_core.crm_quote_version,operations_core.crm_quote_line,operations_core.quote_acceptance,operations_core.crm_opportunity_history,operations_core.work_order_history,operations_core.work_task_history,operations_core.work_evidence,operations_core.work_review_submission,operations_core.work_review_decision,operations_core.audit_event TO commercial_qa;
+ GRANT SELECT ON operations_core.finance_document,operations_core.finance_payable_decision TO commercial_qa;
  INSERT INTO operations_core.organization(id,name) VALUES('a','A'),('b','B');
  INSERT INTO operations_core.site(organization_id,id,name) VALUES('a','sa','A'),('b','sb','B');
  INSERT INTO operations_core.membership(organization_id,id,subject,role,organization_wide) VALUES
@@ -66,11 +68,13 @@ it('commercial journey through real domain handlers: prospect, immutable quote, 
  await invoke(createWorkPlanningHandler,'operator','PATCH',taskQuery,{expectedRevision:6,action:'complete',reason:'Work fulfilled'})
  const submitted=await invoke(createWorkReviewHandler,'operator','POST',orderQuery,{expectedRevision:7,action:'submit',reason:'Ready for review'})
  expect(submitted.order.status).toBe('ready_review')
+ expect((await invoke(createApprovalQueueHandler,'manager','GET','')).pending).toMatchObject([{kind:'work',resource_id:order.id,revision:8}])
  await invoke(createWorkReviewHandler,'operator','POST',orderQuery,{expectedRevision:8,action:'approve',reason:'Own work'},404)
  await invoke(createWorkReviewHandler,'manager-b','POST',orderQuery,{expectedRevision:8,action:'approve',reason:'Wrong tenant'},404,'b')
  const closed=await invoke(createWorkReviewHandler,'manager','POST',orderQuery,{expectedRevision:8,action:'approve',reason:'Independent review'})
  expect(closed.order).toMatchObject({status:'closed',revision:9})
  expect(closed.order.totalMinor).toBeUndefined()
+ const approvals=await invoke(createApprovalQueueHandler,'manager','GET','');expect(approvals.pending).toEqual([]);expect(approvals.history).toMatchObject([{kind:'work',resource_id:order.id,decision:'approve',decided_by:'manager'}])
  const result=await withTenantTransaction(pool,session(),async sql=>({
   orders:(await sql.query('SELECT status,total_minor::text FROM operations_core.work_order WHERE opportunity_id=$1',[opp.id])).rows,
   stage:(await sql.query('SELECT stage FROM operations_core.crm_opportunity WHERE id=$1',[opp.id])).rows,

@@ -8,7 +8,7 @@ export const ACTIONS = [
   'people:directory','people:manage','attendance:self','attendance:review',
   'access:read','access:manage','crm:read','crm:write','work:read','work:write','work:evidence:read','work:approve',
   'finance:read','finance:write','finance:approve','stock:read','stock:write','logistics:read','logistics:write',
-  'management:aggregate','audit:read','integrations:manage',
+  'management:aggregate','management:approval_queue','management:alerts:write','audit:read','integrations:manage',
 ] as const
 export type Action = typeof ACTIONS[number]
 const grant: Record<Role, readonly Action[]> = {
@@ -20,7 +20,7 @@ const grant: Record<Role, readonly Action[]> = {
   operations: ['organization:read','work:read','work:write','work:evidence:read','stock:read','logistics:read','logistics:write','attendance:self'],
   warehouse: ['organization:read','stock:read','stock:write','logistics:read','logistics:write','attendance:self'],
   finance: ['organization:read','finance:read','finance:write','management:aggregate','attendance:self'],
-  manager: ['organization:read','people:directory','work:read','work:evidence:read','work:approve','finance:approve','management:aggregate','attendance:self'],
+  manager: ['organization:read','people:directory','work:read','work:evidence:read','work:approve','finance:approve','management:aggregate','management:approval_queue','management:alerts:write','attendance:self'],
   employee: ['organization:read','attendance:self'],
   // Support rights must be narrow and time-bound. No customer records, biometrics or financial data.
   support: ['organization:read'],

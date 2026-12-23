@@ -12,6 +12,8 @@ import {createStockHandler} from '../../lib/server/inventory-stock'
 import {createReservationHandler} from '../../lib/server/inventory-reservation'
 import {createShipmentHandler} from '../../lib/server/logistics-shipment'
 import {createDeliveryHandler} from '../../lib/server/logistics-delivery'
+import {createManagementAlertsHandler,createApprovalQueueHandler} from '../../lib/server/management-alerts'
+import {createPayablesHandler} from '../../lib/server/finance-payables'
 import {createManagementHandler} from '../../lib/server/management-kpis'
 import {QA_MANAGEMENT_SNAPSHOT} from '../../lib/operations/management-qa'
 import {createAttendanceHandler} from '../../lib/server/people-attendance'
@@ -41,7 +43,7 @@ beforeAll(async()=>{
  GRANT SELECT,INSERT,UPDATE ON operations_core.crm_account,operations_core.crm_contact,operations_core.crm_opportunity,operations_core.work_order,operations_core.work_task,operations_core.work_incident TO commercial_qa;
  GRANT SELECT,INSERT ON operations_core.crm_quote,operations_core.crm_quote_version,operations_core.crm_quote_line,operations_core.quote_acceptance,operations_core.crm_opportunity_history,operations_core.work_order_history,operations_core.work_task_history,operations_core.work_evidence,operations_core.work_review_submission,operations_core.work_review_decision,operations_core.audit_event,operations_core.finance_document,operations_core.finance_payable_decision,operations_core.finance_payment_event,operations_core.finance_cash_movement,operations_core.finance_cash_reconciliation TO commercial_qa;
  GRANT SELECT,INSERT,UPDATE ON operations_core.employee,operations_core.finance_settlement_guard,operations_core.inventory_purchase_guard,operations_core.inventory_position_guard TO commercial_qa;
- GRANT SELECT,INSERT ON operations_core.inventory_item,operations_core.inventory_warehouse,operations_core.inventory_location,operations_core.inventory_purchase,operations_core.inventory_purchase_line,operations_core.inventory_receipt,operations_core.inventory_adjustment,operations_core.inventory_reservation,operations_core.inventory_reservation_release,operations_core.logistics_shipment,operations_core.logistics_shipment_event,operations_core.logistics_delivery_event,operations_core.logistics_return,operations_core.attendance_event TO commercial_qa;
+ GRANT SELECT,INSERT ON operations_core.inventory_item,operations_core.inventory_warehouse,operations_core.inventory_location,operations_core.inventory_purchase,operations_core.inventory_purchase_line,operations_core.inventory_receipt,operations_core.inventory_adjustment,operations_core.inventory_reservation,operations_core.inventory_reservation_release,operations_core.logistics_shipment,operations_core.logistics_shipment_event,operations_core.logistics_delivery_event,operations_core.logistics_return,operations_core.attendance_event,operations_core.management_alert_scan,operations_core.management_alert_observation,operations_core.management_alert_ack TO commercial_qa;
  GRANT SELECT ON operations_core.inventory_active_reservation,operations_core.inventory_kardex TO commercial_qa;
  INSERT INTO operations_core.organization(id,name) VALUES('a','A'),('b','B');
  INSERT INTO operations_core.site(organization_id,id,name) VALUES('a','sa','A'),('b','sb','B');
@@ -133,4 +135,28 @@ it('accepted order and purchase to partial receipt, competing reserve, dispatch,
  const prev=await invoke(createManagementHandler,'manager','GET','from=2026-12-22&to=2026-12-22')
  expect(prev.operational).toMatchObject({attendance_in:0,attendance_out:0,active_people:1})
  expect(prev.finance).toEqual([])
+})
+it('internal threshold observations and read-only approval queue preserve independent domain decisions',async()=>{
+ const expense=await invoke(createPayablesHandler,'fin','POST','',{documentRef:'QA pending AP',category:'services',counterpartyLabel:'Fictional provider',currency:'CLP',totalMinor:'500',issuedOn:'2026-12-23',dueOn:'2026-12-29'},201)
+ const queue=await invoke(createApprovalQueueHandler,'manager','GET','')
+ expect(queue.pending).toMatchObject([{kind:'payable',resource_id:expense.id}])
+ await invoke(createApprovalQueueHandler,'fin','GET','',undefined,404)
+ const scan=await invoke(createManagementAlertsHandler,'manager','POST','',{scanRef:'QA first scan',thresholds:null},201)
+ const id=scan.scan.id;const obs=scan.scan.observations.find((o:{rule:string})=>o.rule==='pending_payables')
+ expect(obs).toMatchObject({observed_count:1,threshold:1,triggered:true})
+ expect((await invoke(createManagementAlertsHandler,'manager','POST','',{scanRef:'QA first scan',thresholds:null})).replay).toBe(true)
+ await invoke(createManagementAlertsHandler,'manager','POST','',{scanRef:'QA first scan',thresholds:{blocked_orders:1,pending_payables:2,unresolved_shortages:1,fully_reserved_positions:1}},409)
+ await invoke(createManagementAlertsHandler,'fin','POST','',{scanRef:'QA unauthorized',thresholds:null},404)
+ await invoke(createManagementAlertsHandler,'manager','PATCH','id='+id,{rule:'blocked_orders',reason:'No triggered alert'},409)
+ const ack=await invoke(createManagementAlertsHandler,'manager','PATCH','id='+id,{rule:'pending_payables',reason:'Review registered'})
+ expect(ack.scan.observations.find((o:{rule:string})=>o.rule==='pending_payables')).toMatchObject({acknowledged_by:'manager',triggered:true})
+ // Acknowledging an alert must not approve an expense.
+ expect((await invoke(createApprovalQueueHandler,'manager','GET','')).pending).toHaveLength(1)
+ await invoke(createPayablesHandler,'fin','PATCH','id='+expense.id,{decision:'approved',reason:'Not independent'},404)
+ await invoke(createPayablesHandler,'manager','PATCH','id='+expense.id,{decision:'approved',reason:'Independent approval'})
+ const after=await invoke(createApprovalQueueHandler,'manager','GET','')
+ expect(after.pending).toEqual([]);expect(after.history).toMatchObject([{kind:'payable',resource_id:expense.id,decision:'approved',decided_by:'manager'}])
+ const next=await invoke(createManagementAlertsHandler,'manager','POST','',{scanRef:'QA second scan',thresholds:null},201)
+ expect(next.scan.observations.find((o:{rule:string})=>o.rule==='pending_payables')).toMatchObject({observed_count:0,triggered:false})
+ await invoke(createManagementAlertsHandler,'manager-b','GET','id='+id,undefined,404,'b')
 })
