@@ -53,7 +53,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-43 | Done (isolated QA) | b6389c3; 1 new, 243 total tests |
 | BO-44 | Done (isolated QA) | f923421; 3 new, 246 total tests |
 | BO-45 | Done (isolated QA) | 4bf690a; 3 new, 249 total tests |
-| BO-46 | Planned | — |
+| BO-46 | Partial (browser QA pending) | a08db81; 3 new, 252 total tests |
 | BO-47 | Planned | — |
 | BO-48 | Planned | — |
 | BO-49 | Planned | — |
@@ -152,3 +152,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-44: Strict bounded CSV parser, mapped minimal employees/account/SKU create-only import via domain permissions, row-level preview and duplicate report, confirmation and bound digest, full transaction/rollback and batch retry receipt. Reject formula-like data, foreign scope and stale duplicate; no raw CSV stored or real customer data. QA: 246 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 60909e914fb68b5c49cb28a8252094fc563bb319; code f9234213eccfed3b2db325cf41cf35b8766b500e. Next BO-45 connector registry and adapter contracts.
 
 - BO-45: Org-wide authorized registry with selected active site, unselected/synthetic only; no secret/URL/live fields, bounded transient-only read-only probe retry and sanitized receipt, timeout no overlap. Clock candidate validated scope/time/action, no biometrics or official mark. Real clock/ERP/agent providers remain external gates, no network or workers. QA: 249 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 0d71648cffe2f79cf5b2de7a9a1129a32c87cf8b; code 4bf690a8511b235fbfa8fb9b3cc2a7fb34490e2a. Next BO-46 PWA accessibility and browser performance QA.
+
+- BO-46: PWA manifest, generic offline-only cache with protected requests untouched, offline live-region, skip/focus/reduced-motion/touch targets. HTTP before/after bytes and TTFB documented: small shell increase, no speed claim; 3 new VM/jsdom tests. PARTIAL: Chromium binary absent and cloud browser could not reach isolated localhost; native viewport/install/offline/browser performance still unverified; reproducible browser QA script prepared. QA: 252 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 1c661b35f11f5e65e9af9ed2d5418d81620562db; code a08db81bd6e28a2cc7d236ce433feeeddb833abf. Next BO-47 cross-domain hardening and release gate.
