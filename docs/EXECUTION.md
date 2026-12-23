@@ -54,7 +54,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-44 | Done (isolated QA) | f923421; 3 new, 246 total tests |
 | BO-45 | Done (isolated QA) | 4bf690a; 3 new, 249 total tests |
 | BO-46 | Partial (browser QA pending) | a08db81; 3 new, 252 total tests |
-| BO-47 | Planned | — |
+| BO-47 | Partial (release gates pending) | 3490b95; 4 new, 256 total tests |
 | BO-48 | Planned | — |
 | BO-49 | Planned | — |
 | BO-50 | Planned | — |
@@ -154,3 +154,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-45: Org-wide authorized registry with selected active site, unselected/synthetic only; no secret/URL/live fields, bounded transient-only read-only probe retry and sanitized receipt, timeout no overlap. Clock candidate validated scope/time/action, no biometrics or official mark. Real clock/ERP/agent providers remain external gates, no network or workers. QA: 249 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 0d71648cffe2f79cf5b2de7a9a1129a32c87cf8b; code 4bf690a8511b235fbfa8fb9b3cc2a7fb34490e2a. Next BO-46 PWA accessibility and browser performance QA.
 
 - BO-46: PWA manifest, generic offline-only cache with protected requests untouched, offline live-region, skip/focus/reduced-motion/touch targets. HTTP before/after bytes and TTFB documented: small shell increase, no speed claim; 3 new VM/jsdom tests. PARTIAL: Chromium binary absent and cloud browser could not reach isolated localhost; native viewport/install/offline/browser performance still unverified; reproducible browser QA script prepared. QA: 252 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 1c661b35f11f5e65e9af9ed2d5418d81620562db; code a08db81bd6e28a2cc7d236ce433feeeddb833abf. Next BO-47 cross-domain hardening and release gate.
+
+- BO-47: Force READ COMMITTED independent of pool default, reject elevated schema/role privileges and non-invoker/materialized views. Restore full 32-migration synthetic database and cross-domain KPI/approval/alert evidence with RLS. Full suite 256/47 files, no secret-pattern matches in narrow scan; npm advisory lookup failed DNS, independent/native review and physical/browser gates open. Core route fail-closed 503; release NO-GO. Self-review only. QA: 256 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 490ce2d8b1be119514fee4a0356657cea25b9d01; code 3490b956b4b5074a4802bd526b1c37b8dd9cdb38. Next BO-48 pilot discovery checklist (external client information required).
