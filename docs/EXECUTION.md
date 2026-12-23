@@ -50,7 +50,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-40 | Done (isolated QA) | 3b225ee; 2 new, 241 total tests |
 | BO-41 | Partial (native concurrency pending) | 4c83287; 1 new, 242 total tests |
 | BO-42 | Done (isolated QA) | a92a10b; 0 new, 242 total tests |
-| BO-43 | Planned | — |
+| BO-43 | Done (isolated QA) | b6389c3; 1 new, 243 total tests |
 | BO-44 | Planned | — |
 | BO-45 | Planned | — |
 | BO-46 | Planned | — |
@@ -146,3 +146,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-41: Fresh synthetic identities only then actual handlers create accepted sale, catalog, purchase and partial receipt, competing serialized reservation requests, release, dispatch with forced audit rollback, partial delivery, missing and returns. Stock and order reconcile; tenant and role isolation. PARTIAL because native multi-connection concurrent evidence still unavailable; continue isolated management QA. QA: 242 tests passed (1 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 346eadce122954d2bab7b1ba937335c806c2c9b4; code 4c83287b1a466b65fd4b32cfbad25960ab64e0ec. Next BO-42 management KPI dashboard (isolated).
 
 - BO-42: Site-filtered management aggregate counts from attendance/CRM/stock/logistics and exact per-currency finance totals, no PII. Actual synthetic cross-domain journey verifies static QA snapshot; date and tenant/role filters, no live data claim. /management root smoke verified HTTP 200 and 1200 CLP QA cash. Source snapshots separate. QA: 242 tests passed (0 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base baf5859cee596834fed908c0e7924e73008c39a2; code a92a10bb08e266c41a11fb8d80c434bbda371be8. Next BO-43 internal approval queue and threshold alerts.
+
+- BO-43: Manager-only read-only pending/decision queue backed by existing independent work and AP decisions; explicit count threshold scans with immutable observations and once-only acknowledgements without applying approval. Tests actual work and payable queue/history, trigger/replay/threshold and role isolation. No external notification, auto-approval, worker or real data. QA: 243 tests passed (1 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base e5b71b82708ff0921413fa3f62ae150e4328afdb; code b6389c37e96db9dc22a3175ad10a923560f20d17. Next BO-44 CSV preview validation and atomic import.
