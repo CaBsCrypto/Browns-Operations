@@ -11,10 +11,10 @@ const next:Record<MarkState,readonly MarkAction[]>={outside:['in'],working:['bre
 export function allowedMark(last:MarkAction|null,candidate:MarkAction):boolean{return next[markState(last)].includes(candidate)}
 export type TerminalMark={deviceId:string;employeeId:string;method:'qr'|'code'}
 export type AttendanceDependencies=ApiDependencies&{allowedOrigin:string;terminal?:TerminalMark}
-export type MarkRow={id:string;employee_id:string;site_id:string;sequence:number;action:MarkAction;source:'session'|'terminal_qr'|'terminal_code';terminal_id:string|null;claimed_device_at:Date|string|null;received_at:Date|string;request_key:string|null;request_digest:string|null}
+export type MarkRow={id:string;employee_id:string;site_id:string;sequence:number;action:MarkAction;source:'session'|'terminal_qr'|'terminal_code';terminal_id:string|null;claimed_device_at:Date|string|null;received_at:Date|string;synchronized_at:Date|string|null;request_key:string|null;request_digest:string|null}
 export function markView(row:MarkRow){
  return {id:row.id,employeeId:row.employee_id,siteId:row.site_id,sequence:row.sequence,action:row.action,source:row.source,terminalId:row.terminal_id,requestKey:row.request_key,
- claimedDeviceAt:row.claimed_device_at?new Date(row.claimed_device_at).toISOString():null,receivedAt:new Date(row.received_at).toISOString()}
+ claimedDeviceAt:row.claimed_device_at?new Date(row.claimed_device_at).toISOString():null,receivedAt:new Date(row.received_at).toISOString(),synchronizedAt:row.synchronized_at?new Date(row.synchronized_at).toISOString():null}
 }
 function requireOrigin(request:Request,configured:string){
  let origin:string;try{origin=new URL(configured).origin}catch{throw new ApiFault(503)}
@@ -29,7 +29,7 @@ async function audit(sql:SqlExecutor,org:string,actor:string,id:string){
  await sql.query(`INSERT INTO operations_core.audit_event(organization_id,id,actor_subject,action,resource_type,resource_id,outcome,occurred_at,correlation_id)
  VALUES($1,$2,$3,'attendance:self','attendance_event',$4,'allowed',now(),$5)`,[org,randomUUID(),actor,id,randomUUID()])
 }
-export const MARK_COLUMNS='id,employee_id,site_id,sequence,action,source,terminal_id,claimed_device_at,received_at,request_key,request_digest'
+export const MARK_COLUMNS='id,employee_id,site_id,sequence,action,source,terminal_id,claimed_device_at,received_at,synchronized_at,request_key,request_digest'
 export function createAttendanceHandler(deps:AttendanceDependencies){
  return async(request:Request):Promise<Response>=>{
   if(!['GET','POST'].includes(request.method))return apiError(405)
@@ -82,8 +82,8 @@ export function createAttendanceHandler(deps:AttendanceDependencies){
     // sequence order. Offline reconciliation is a separate upcoming workflow.
     if(claimed&&Math.abs(Date.parse(claimed)-now.getTime())>5*60_000)throw new ApiFault(400)
     const id=randomUUID()
-    const result=await sql.query<MarkRow>(`INSERT INTO operations_core.attendance_event(organization_id,id,employee_id,site_id,sequence,action,source,terminal_id,claimed_device_at,received_at,actor_subject,request_key,request_digest)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING ${MARK_COLUMNS}`,
+    const result=await sql.query<MarkRow>(`INSERT INTO operations_core.attendance_event(organization_id,id,employee_id,site_id,sequence,action,source,terminal_id,claimed_device_at,received_at,synchronized_at,actor_subject,request_key,request_digest)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,clock_timestamp(),$11,$12,$13) RETURNING ${MARK_COLUMNS}`,
     [org,id,employee.id,siteId,(previous?.sequence??0)+1,action,source,terminal?.deviceId??null,claimed,now.toISOString(),ctx.subject,requestKey,digest])
     await audit(sql,org,ctx.subject,id)
     return {receipt:markView(result.rows[0]),replay:false}

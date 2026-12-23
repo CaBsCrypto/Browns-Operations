@@ -14,7 +14,7 @@ const mark=(action:string,extra:Record<string,unknown>={},site='sa',origin='http
 const h=(subject='person-a',org='a')=>createAttendanceHandler({sessions:{readVerifiedSession:async()=>session(subject,org)},pool,now,allowedOrigin:'https://qa.invalid'})
 beforeAll(async()=>{
  db=new PGlite()
- for(const name of ['001_core.sql','002_member_invitation.sql','003_audit_pagination.sql','004_people_directory.sql','005_people_schedule.sql','006_people_attendance.sql','007_attendance_idempotency.sql','008_terminal_attendance.sql'])await db.exec(readFileSync('db/migrations/'+name,'utf8'))
+ for(const name of ['001_core.sql','002_member_invitation.sql','003_audit_pagination.sql','004_people_directory.sql','005_people_schedule.sql','006_people_attendance.sql','007_attendance_idempotency.sql','008_terminal_attendance.sql','009_attendance_sync_metadata.sql'])await db.exec(readFileSync('db/migrations/'+name,'utf8'))
  await db.exec(`CREATE ROLE attendance_qa NOLOGIN NOSUPERUSER NOBYPASSRLS;
  GRANT USAGE ON SCHEMA operations_core TO attendance_qa;
  GRANT SELECT,UPDATE ON operations_core.organization,operations_core.site,operations_core.membership,operations_core.membership_site,operations_core.employee TO attendance_qa;
