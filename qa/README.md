@@ -70,3 +70,21 @@ No external offer, customer acceptance, signature, invoice or payment.
 The UI edits one line only; other quote versions can be read/accepted.
 Orders are read-only in this fixture. CRM, totem and management QA data
 remain separate (Gerencia does not update from these records).
+
+### Inventory and logistics on the shared CRM QA fixture
+Use the existing local CRM opt-in and browse `/inventory` on the same
+loopback dev server. Create an accepted fictional CRM order first.
+The fixed fictional product (pieces), warehouse and location start at zero.
+Create a one-line purchase, receive it, reserve against that accepted order,
+prepare and release a shipment through the fixed synthetic warehouse actor,
+dispatch through the fixed assigned operator, record delivered/missing
+quantities, and return restockable pieces with reconciliation. Each mutation
+requires the explicit QA checkbox; readbacks use existing domain handlers.
+The UI limits itself to one reservation per accepted order/item, one shipment
+per reservation, and one return reference per delivery event; the domain
+supports more and retains its own validation. Repeated reference operations
+remain idempotent or conflict; after an ambiguous response reload SQL before
+retrying. No real procurement, shipping, external evidence, provider or data.
+CRM and inventory/logistics share process memory and reset together; Gerencia
+and totem remain separate. Role selectors are server-fixed per local route.
+No public mutation endpoint: production remains fail-closed even with flag.
