@@ -40,7 +40,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-30 | Done (isolated QA) | 2c8a3dd; 3 new, 219 total tests |
 | BO-31 | Done (isolated QA) | e9a73d9; 3 new, 222 total tests |
 | BO-32 | Done (isolated QA) | 5bdc4ef; 3 new, 225 total tests |
-| BO-33 | Planned | — |
+| BO-33 | Done (isolated QA) | 8677a31; 1 new, 226 total tests |
 | BO-34 | Planned | — |
 | BO-35 | Planned | — |
 | BO-36 | Planned | — |
@@ -126,3 +126,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-31: Approved obligation, exact currency amount, document settlement guard row lock, canonical digest/idempotency, unique external reference, full immutable reversal of original only once; balance and history from one GET snapshot. Synthetic QA for AR/AP, mismatch/overpay/duplicate/role/scope. No bank transfers or actual cash proof; native concurrency still needs QA. QA: 222 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base acf5f2d63eb50334ee2f094167ae3064bda6f293; code e9a73d947b2d93ab52bb31a72d867a42c82d3956. Next BO-32 cash movements and reconciliation.
 
 - BO-32: Immutable manually confirmed cash movements and one-to-one matched settlement events, exact amount/currency/direction, scoped unique references and snapshot per-currency signed net plus unmatched differences. Synthetic records only; no bank verification; corrections require future audited workflow. QA: 225 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base a032e0a0dee0f4b07c7bfa16121e688772bf1456; code 5bdc4efe552994815f01e28c1da40567e3ecd34b. Next BO-33 financial report and integrated commercial QA.
+
+- BO-33: Single-snapshot currency-specific operational totals, approved versus pending/rejected AP, due and overdue balances, separate confirmed cash and unmatched amounts. Fresh handler-to-embedded-PG journey creates quote revision, accepted order, receivable, partial settlement and cash match plus USD outgoing AP, cutoff and scope tests. Current approval/match state, not historical accounting or bank proof. QA: 226 tests passed (1 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 022edc9df17548496f4fa15639ca521ca25869c2; code 8677a3184804e663ebf0bc43ea7913693954b703. Next BO-34 inventory catalog warehouses units.
