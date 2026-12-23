@@ -33,7 +33,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-23 | Done (isolated QA) | ddf5c00; 4 new, 196 total tests |
 | BO-24 | Done (isolated QA) | 768e8e4; 4 new, 200 total tests |
 | BO-25 | Done (isolated QA) | 26cd8fd; 4 new, 204 total tests |
-| BO-26 | Planned | — |
+| BO-26 | Done (isolated QA) | ee40825; 4 new, 208 total tests |
 | BO-27 | Planned | — |
 | BO-28 | Planned | — |
 | BO-29 | Planned | — |
@@ -112,3 +112,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-24: Order owner, due dates, bounded tasks, active site operations membership and explicit assignment/reassignment history. Order row lock and revision checks; start/complete only by assignee; no automatic closing. Work projection excludes amounts. Embedded PostgreSQL synthetic QA. QA: 200 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 1fd587df51585cc8d07204e5ebf729fee17e4af9; code 768e8e4e4b2398a01ebb088f7457e8e2ff60c685. Next BO-25 evidence and incidents.
 
 - BO-25: Scoped text-only synthetic attachment metadata/content digest and safe download, immutable evidence, owner/assignee upload and distinct manager/operations evidence-read grant; sales denied. Incidents block work until owner resolves last open incident, restores previous stage, no auto-close. Synthetic QA only. QA: 204 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base bfc69b3fe74447fc0b56b1ecb3439038a3c90a58; code 26cd8fd1248ac0dbaeec4813002a8ca9ba4f0814. Next BO-26 separate approval and close/reopen.
+
+- BO-26: Site-scoped owner submission requires completed tasks, fresh evidence and no open incidents; distinct manager review denies contributors even after role changes. Rejection/reopening resets a chosen task, requires fresh evidence and retains immutable decisions/history. Synthetic embedded QA only. QA: 208 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 0f42730382c869cd78c8f66c0f1838f3ada6ffa3; code ee4082527a94b0ffeb5c4238b81c7ebc9d15846b. Next BO-27 integrated CRM-to-work QA.
