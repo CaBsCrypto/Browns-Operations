@@ -34,3 +34,22 @@ it('rejects unsupported currency and noncanonical finance values without crashin
   view.unmount()
  }
 })
+
+it('shared dashboard refresh uses same CRM endpoint and shows actual read-only queue/alerts',async()=>{
+ const date=new Date().toISOString().slice(0,10)
+ const mock=vi.fn(async (url:string)=>{
+  if(url.includes('resource=management'))return new Response(JSON.stringify({data:{...QA_MANAGEMENT_SNAPSHOT,from:date,to:date,operational:{...QA_MANAGEMENT_SNAPSHOT.operational,opportunities_won:3},finance:[]}}))
+  if(url.includes('resource=alerts'))return new Response(JSON.stringify({data:{current:{blocked_orders:0,pending_payables:1,unresolved_shortages:0,fully_reserved_positions:1}}}))
+  if(url.includes('resource=approvalQueue'))return new Response(JSON.stringify({data:{pending:[{kind:'payable',resource_id:'qa-ap',at:new Date().toISOString()}],history:[]}}))
+  return new Response(null,{status:503})
+ })
+ vi.stubGlobal('fetch',mock)
+ render(<ManagementDashboard enableQa sharedQa/>)
+ fireEvent.click(screen.getByRole('button',{name:'Actualizar gerencia desde SQL compartido'}))
+ await waitFor(()=>expect(screen.getByRole('status')).toHaveTextContent('Consulta completada'))
+ expect(screen.getByText('Decisiones pendientes (1)')).toBeInTheDocument()
+ expect(screen.getByText('Cuenta por pagar · qa-ap')).toBeInTheDocument()
+ expect(screen.getByText(/Tótem es independiente/)).toBeInTheDocument()
+ expect(mock).toHaveBeenCalledTimes(3)
+ expect(mock.mock.calls.every(([url])=>url.startsWith('/api/crm/qa?'))).toBe(true)
+})

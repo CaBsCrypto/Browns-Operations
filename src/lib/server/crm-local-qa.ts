@@ -20,6 +20,8 @@ import {createPayablesHandler} from './finance-payables'
 import {createFinancePaymentsHandler} from './finance-payments'
 import {createCashHandler} from './finance-cash'
 import {createFinanceReportHandler} from './finance-report'
+import {createManagementHandler} from './management-kpis'
+import {createManagementAlertsHandler,createApprovalQueueHandler} from './management-alerts'
 import {allowLocalManagementQA} from './management-local-qa'
 
 const FIXTURE_ORIGIN='https://crm-qa.invalid'
@@ -51,6 +53,7 @@ export async function createLocalCrmFixture(){
    GRANT SELECT ON operations_core.inventory_kardex,operations_core.inventory_active_reservation TO crm_local_qa;
    GRANT SELECT,INSERT ON operations_core.finance_document,operations_core.finance_payable_decision,operations_core.finance_payment_event,operations_core.finance_cash_movement,operations_core.finance_cash_reconciliation TO crm_local_qa;
    GRANT SELECT,INSERT,UPDATE ON operations_core.finance_settlement_guard TO crm_local_qa;
+   GRANT SELECT ON operations_core.employee,operations_core.attendance_event,operations_core.work_review_submission,operations_core.work_review_decision,operations_core.management_alert_scan,operations_core.management_alert_observation,operations_core.management_alert_ack TO crm_local_qa;
    INSERT INTO operations_core.organization(id,name) VALUES ('qa','Synthetic CRM'),('other','Other synthetic tenant');
    INSERT INTO operations_core.site(organization_id,id,name) VALUES ('qa','sa','Synthetic A'),('other','sb','Synthetic B');
    INSERT INTO operations_core.membership(organization_id,id,subject,role,organization_wide) VALUES ('qa','seller','qa-sales','sales',true),('qa','warehouse-member','qa-warehouse','warehouse',true),('qa','operator','qa-operations','operations',true),('qa','finance-member','qa-finance','finance',true),('qa','manager-member','qa-manager','manager',true),('other','other-seller','other-sales','sales',true);
@@ -74,7 +77,8 @@ export async function createLocalCrmFixture(){
   catalog:createInventoryCatalogHandler(warehouse),purchase:createPurchaseHandler(warehouse),stock:createStockHandler(warehouse),reservation:createReservationHandler(warehouse),
   shipment:createShipmentHandler(warehouse),dispatch:createShipmentHandler(operator),delivery:createDeliveryHandler(operator),returns:createReturnHandler(warehouse),
   receivables:createReceivablesHandler(finance),payables:createPayablesHandler(finance),approval:createPayablesHandler(manager),
-  payments:createFinancePaymentsHandler(finance),cash:createCashHandler(finance),financeReport:createFinanceReportHandler(finance)}
+  payments:createFinancePaymentsHandler(finance),cash:createCashHandler(finance),financeReport:createFinanceReportHandler(finance),
+  management:createManagementHandler(manager),alerts:createManagementAlertsHandler(manager),approvalQueue:createApprovalQueueHandler(manager)}
 
  // Internal adapter called only after the outer request has passed local
  // Origin/forwarding checks. Rebuild the server-authored URL and headers; the
@@ -90,6 +94,8 @@ export async function createLocalCrmFixture(){
    if(resource==='orders'&&request.method!=='GET')return apiError(405)
    if(resource==='dispatch'&&request.method!=='PATCH')return apiError(405)
    if(resource==='approval'&&request.method!=='PATCH')return apiError(405)
+   // Shared management endpoints are read-only, including alert snapshots.
+   if(['management','alerts','approvalQueue'].includes(resource)&&request.method!=='GET')return apiError(405)
    // Finance cannot approve its own payable; a separate fixed QA manager decides.
    // Route all approval attempts on the finance resource to its real permission check.
 

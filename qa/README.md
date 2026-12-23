@@ -35,8 +35,7 @@ all data is lost on restart (or dev-runtime reload). The local origin is
 validated before forwarding to the unchanged HTTPS-only domain handler.
 Production and non-opt-in requests are denied; never proxy or expose this
 dev server outside loopback. No customer/personal data, real identity,
-external DB or actual commercial actions. The management dashboard uses a separate disposable fixture; its KPI values do
-not reflect CRM QA creates or stage updates.
+external DB or actual commercial actions. The shared management dashboard reads the same disposable fixture; the standalone management opt-in continues to use a separate seeded fixture.
 
 ### Native cold restoration (local disposable only)
 Use reviewed PostgreSQL 16 binaries (including initdb/pg_ctl/postgres), a separate test-only pg driver, locked application dependencies, an unprivileged local disposable test machine, and free loopback port 5432. Run `BROWNS_NATIVE_RECOVERY=1 BROWNS_RECOVERY_POSTGRES_BIN=/reviewed/pg16/bin BROWNS_NATIVE_QA_DRIVER=/temporary/pg-driver bash qa/native-cold-recovery.sh`. Wrapper generates unique temporary directories and random credentials; stops only owned clusters and removes its own temporary data after verified shutdown. Do not point this at an actual customer database. It verifies a full cold physical data directory copy into a distinct restored cluster; no hot/PITR or managed-provider backup guarantee. The optional test is skipped by default. See docs/EXECUTION.md for observed PostgreSQL 16.16 results.
@@ -55,7 +54,7 @@ the dev server clears all fixture data. At most 200 requests per server
 instance; no actual biometrics, customer data, device authentication, official
 attendance, offline sync or external DB. Production stays disabled even when
 the variable is set. Do not bind or proxy this server outside loopback.
-CRM and management QA fixtures are separate.
+Totem QA remains separate from the shared CRM/management fixture.
 
 ### CRM quote → order (same CRM local SQL fixture)
 Use the existing local CRM opt-in. Create a fictitious lead, move it to
@@ -68,8 +67,7 @@ the opportunity to won. The order is reread through the existing work handler;
 a stable acceptance reference allows exact replay, not duplicate orders.
 No external offer, customer acceptance, signature, invoice or payment.
 The UI edits one line only; other quote versions can be read/accepted.
-Orders are read-only in this fixture. CRM, totem and management QA data
-remain separate (Gerencia does not update from these records).
+Orders are read-only in this fixture. Gerencia reads these records with the CRM opt-in enabled; totem remains separate.
 
 ### Inventory and logistics on the shared CRM QA fixture
 Use the existing local CRM opt-in and browse `/inventory` on the same
@@ -85,10 +83,13 @@ per reservation, and one return reference per delivery event; the domain
 supports more and retains its own validation. Repeated reference operations
 remain idempotent or conflict; after an ambiguous response reload SQL before
 retrying. No real procurement, shipping, external evidence, provider or data.
-CRM and inventory/logistics share process memory and reset together; Gerencia
-and totem remain separate. Role selectors are server-fixed per local route.
+CRM, inventory/logistics, finance and shared Gerencia share process memory and reset together; totem remains separate. Role selectors are server-fixed per local route.
 No public mutation endpoint: production remains fail-closed even with flag.
 
 ### Finanzas on the shared CRM QA fixture
 
-Start explicitly on loopback with `BROWNS_LOCAL_CRM_QA=1 npm run dev -- --hostname 127.0.0.1`, then open `/finance`. Create and accept a fictional quote in `/crm` first. The same disposable migrated in-process SQL database supplies the accepted order, receivable, payable, payment-event ledger, independent manual cash movements, reconciliation and currency report. Each UI mutation requires its own explicit confirmation; finance and manager are distinct fixed synthetic identities, not actual logins. Enter synthetic amounts only; CLP is integer pesos, USD has two decimals. No transfer, tax document, invoice issuance, bank verification or real financial reporting is provided. Cash must be recorded independently of settlement; report groups currencies, uses today's UTC civil date and displays canonical minor units. Corrections/reversals remain backend-only. CRM, inventory and finance reset together on process restart; Gerencia and tótem remain separate fixtures. The local API remains disabled outside explicit development mode and rejects forwarded non-loopback and cross-origin mutations.
+Start explicitly on loopback with `BROWNS_LOCAL_CRM_QA=1 npm run dev -- --hostname 127.0.0.1`, then open `/finance`. Create and accept a fictional quote in `/crm` first. The same disposable migrated in-process SQL database supplies the accepted order, receivable, payable, payment-event ledger, independent manual cash movements, reconciliation and currency report. Each UI mutation requires its own explicit confirmation; finance and manager are distinct fixed synthetic identities, not actual logins. Enter synthetic amounts only; CLP is integer pesos, USD has two decimals. No transfer, tax document, invoice issuance, bank verification or real financial reporting is provided. Cash must be recorded independently of settlement; report groups currencies, uses today's UTC civil date and displays canonical minor units. Corrections/reversals remain backend-only. CRM, inventory, finance and shared Gerencia reset together on process restart; tótem remains a separate fixture. The local API remains disabled outside explicit development mode and rejects forwarded non-loopback and cross-origin mutations.
+
+### Shared Gerencia (CRM, inventory, finance)
+
+With only `BROWNS_LOCAL_CRM_QA=1` and the development server bound to `127.0.0.1`, visit `/management` and select the shared SQL refresh. It calls the exact same route instance and fixture as CRM, inventory, logistics and finance. KPI, current alert counts and approval queue/history use the existing management handlers with a fixed manager identity; these three resources reject mutations (405). Finance decisions still occur only via the original finance approval handler. The report uses the current UTC civil day; other counts reflect current state. Empty initial shared fixture is intentional; create fictional records in the other modules first. No employees or attendance records are seeded in the shared fixture; tótem remains separate and its marks are not reflected. The earlier standalone management opt-in still uses its own seeded database when the shared flag is not enabled. No real identity, persistence, production connection, or external data.
