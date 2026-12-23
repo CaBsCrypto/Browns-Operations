@@ -19,3 +19,6 @@
 | BO-48–50 | no agreed customer pilot, hardware or release authorization | agreed scope, real pilot success, second tenant onboarding, support and explicit release decision. |
 
 Do not claim official attendance, certified biometrics or production-ready security. The initial customer system remains the source of truth until validated. No deployment, real data or connection enabled. Retain evidence and repeat exact tests after any change.
+
+## Follow-up hardening, 23 Dec 2026
+Restricted runtime roles must not have effective TRUNCATE privilege on any tenant table or partition; this guard was tested in PostgreSQL 16.16 as well as embedded regression. Membership expiry is propagated from the authorized context and checked again immediately before commit; expired authorization rolls back. Isolated native physical cold recovery and integrated default regression passed. The local synthetic CRM and management endpoints remain disabled outside explicit loopback development. An identified privacy workflow gap is consent withdrawal when an employment membership/site/org is no longer active; design an authorized data-subject route independent of active employment before using any real biometrics. None of this supplies formal external audit, managed recovery, real provider, legal certification or release acceptance. NO-GO remains.
