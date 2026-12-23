@@ -37,7 +37,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-27 | Done (isolated QA) | f5cf76a; 1 new, 209 total tests |
 | BO-28 | Done (isolated QA) | c44c0af; 4 new, 213 total tests |
 | BO-29 | Done (isolated QA) | ddbd021; 3 new, 216 total tests |
-| BO-30 | Planned | — |
+| BO-30 | Done (isolated QA) | 2c8a3dd; 3 new, 219 total tests |
 | BO-31 | Planned | — |
 | BO-32 | Planned | — |
 | BO-33 | Planned | — |
@@ -120,3 +120,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-28: Shared CLP zero-decimal and USD two-decimal money contract with canonical minor-unit strings, BigInt, bounds, strict major-unit conversion, same-currency arithmetic and no floating point or implicit exchange. Quote validation uses it without regressions. No real financial transactions. QA: 213 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base b5c9ca4e39caeab99b95280405e1872a5caf7f19; code c44c0af69096ee5cc740fc225607fba740ec7d15. Next BO-29 accounts receivable and sales records.
 
 - BO-29: Scoped finance-only immutable receivable from locked accepted order, exact amount and currency, one order and normalized external document reference, strict issue/due dates and filters. No real invoice, DTE, revenue recognition or cash movement. Embedded PG QA. QA: 216 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base fdd8ef1c1fe3eaf0f59b00454195ae13f0f7c064; code ddbd0215b73f14e4444af963b8d362575e9eef36. Next BO-30 expenses and payables with separate approval.
+
+- BO-30: Categorized exact-currency expense/document with dates, pending queue and site-scoped distinct manager decision. Immutable approval/rejection and original document, self-approval even after role change denied, finance-only history. No real vendor or payment. QA: 219 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 23bb957960b0f840efe26df38a7e70fbabc35c07; code 2c8a3dd84e298832c9eeb564f8ebd1736dd3c0c2. Next BO-31 partial payments and reversals.
