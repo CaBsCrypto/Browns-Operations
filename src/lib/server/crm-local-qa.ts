@@ -5,6 +5,9 @@ import {readdir,readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {apiError,type ApiDependencies} from './core-api'
 import {createPipelineHandler} from './crm-pipeline'
+import {createQuoteHandler} from './crm-quotes'
+import {createQuoteAcceptanceHandler} from './quote-acceptance'
+import {createWorkPlanningHandler} from './work-planning'
 import {allowLocalManagementQA} from './management-local-qa'
 
 const FIXTURE_ORIGIN='https://crm-qa.invalid'
@@ -28,6 +31,8 @@ export async function createLocalCrmFixture(){
    GRANT SELECT,UPDATE ON operations_core.crm_account,operations_core.crm_contact TO crm_local_qa;
    GRANT SELECT,INSERT,UPDATE ON operations_core.crm_opportunity TO crm_local_qa;
    GRANT SELECT,INSERT ON operations_core.crm_opportunity_history,operations_core.audit_event TO crm_local_qa;
+   GRANT SELECT,INSERT ON operations_core.crm_quote,operations_core.crm_quote_version,operations_core.crm_quote_line,operations_core.work_order,operations_core.quote_acceptance,operations_core.work_order_history TO crm_local_qa;
+   GRANT SELECT ON operations_core.work_task TO crm_local_qa;
    INSERT INTO operations_core.organization(id,name) VALUES ('qa','Synthetic CRM'),('other','Other synthetic tenant');
    INSERT INTO operations_core.site(organization_id,id,name) VALUES ('qa','sa','Synthetic A'),('other','sb','Synthetic B');
    INSERT INTO operations_core.membership(organization_id,id,subject,role,organization_wide) VALUES ('qa','seller','qa-sales','sales',true),('other','other-seller','other-sales','sales',true);
@@ -40,14 +45,24 @@ export async function createLocalCrmFixture(){
   if(poisoned){unlock();throw Error('Fixture requires restart')}
   return {query:<T>(sql:string,params?:readonly unknown[])=>db.query<T>(sql,params?[...params]:undefined),release:async(discard:boolean)=>{if(discard)poisoned=true;unlock()}}
  }}}
- const handler=createPipelineHandler({...deps,allowedOrigin:FIXTURE_ORIGIN})
+ const domain={...deps,allowedOrigin:FIXTURE_ORIGIN}
+ const handlers={pipeline:createPipelineHandler(domain),quote:createQuoteHandler(domain),acceptance:createQuoteAcceptanceHandler(domain),orders:createWorkPlanningHandler(domain)}
+
  // Internal adapter called only after the outer request has passed local
  // Origin/forwarding checks. Rebuild the server-authored URL and headers; the
  // original method/body flow through the production domain validation.
  return {
   async handle(request:Request){
    if(++requestCount>200)return apiError(503)
-   const source=new URL(request.url),target=new URL('/pipeline'+source.search,FIXTURE_ORIGIN)
+   const source=new URL(request.url)
+   if(source.searchParams.getAll('resource').length>1)return apiError(400)
+   const resource=source.searchParams.get('resource')??'pipeline'
+   if(resource!=='pipeline'&&resource!=='quote'&&resource!=='acceptance'&&resource!=='orders')return apiError(400)
+   // Orders are read-only here: the synthetic sales actor must not plan work.
+   if(resource==='orders'&&request.method!=='GET')return apiError(405)
+   source.searchParams.delete('resource')
+   const target=new URL('/'+resource+source.search,FIXTURE_ORIGIN)
+   const handler=handlers[resource]
    const headers=new Headers()
    if(request.method!=='GET'){
     headers.set('origin',FIXTURE_ORIGIN)

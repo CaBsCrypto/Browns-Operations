@@ -56,3 +56,17 @@ instance; no actual biometrics, customer data, device authentication, official
 attendance, offline sync or external DB. Production stays disabled even when
 the variable is set. Do not bind or proxy this server outside loopback.
 CRM and management QA fixtures are separate.
+
+### CRM quote → order (same CRM local SQL fixture)
+Use the existing local CRM opt-in. Create a fictitious lead, move it to
+Calificado and Propuesta, then open its Cotizaciones panel. Create a
+one-line quote with canonical minor units (CLP pesos or USD cents), change
+quantity or unit price to create an immutable revision, and inspect older
+versions. Only latest valid revisions on proposal/negotiation may be explicitly
+accepted via the checkbox, creating exactly one synthetic order and setting
+the opportunity to won. The order is reread through the existing work handler;
+a stable acceptance reference allows exact replay, not duplicate orders.
+No external offer, customer acceptance, signature, invoice or payment.
+The UI edits one line only; other quote versions can be read/accepted.
+Orders are read-only in this fixture. CRM, totem and management QA data
+remain separate (Gerencia does not update from these records).
