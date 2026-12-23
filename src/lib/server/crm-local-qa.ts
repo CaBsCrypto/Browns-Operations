@@ -22,6 +22,7 @@ import {createCashHandler} from './finance-cash'
 import {createFinanceReportHandler} from './finance-report'
 import {createManagementHandler} from './management-kpis'
 import {createManagementAlertsHandler,createApprovalQueueHandler} from './management-alerts'
+import {createTotemQaAdapter} from './totem-qa-adapter'
 import {allowLocalManagementQA} from './management-local-qa'
 
 const FIXTURE_ORIGIN='https://crm-qa.invalid'
@@ -54,9 +55,12 @@ export async function createLocalCrmFixture(){
    GRANT SELECT,INSERT ON operations_core.finance_document,operations_core.finance_payable_decision,operations_core.finance_payment_event,operations_core.finance_cash_movement,operations_core.finance_cash_reconciliation TO crm_local_qa;
    GRANT SELECT,INSERT,UPDATE ON operations_core.finance_settlement_guard TO crm_local_qa;
    GRANT SELECT ON operations_core.employee,operations_core.attendance_event,operations_core.work_review_submission,operations_core.work_review_decision,operations_core.management_alert_scan,operations_core.management_alert_observation,operations_core.management_alert_ack TO crm_local_qa;
+   GRANT UPDATE ON operations_core.employee TO crm_local_qa;
+   GRANT INSERT ON operations_core.attendance_event TO crm_local_qa;
    INSERT INTO operations_core.organization(id,name) VALUES ('qa','Synthetic CRM'),('other','Other synthetic tenant');
    INSERT INTO operations_core.site(organization_id,id,name) VALUES ('qa','sa','Synthetic A'),('other','sb','Synthetic B');
-   INSERT INTO operations_core.membership(organization_id,id,subject,role,organization_wide) VALUES ('qa','seller','qa-sales','sales',true),('qa','warehouse-member','qa-warehouse','warehouse',true),('qa','operator','qa-operations','operations',true),('qa','finance-member','qa-finance','finance',true),('qa','manager-member','qa-manager','manager',true),('other','other-seller','other-sales','sales',true);
+   INSERT INTO operations_core.membership(organization_id,id,subject,role,organization_wide) VALUES ('qa','seller','qa-sales','sales',true),('qa','warehouse-member','qa-warehouse','warehouse',true),('qa','operator','qa-operations','operations',true),('qa','finance-member','qa-finance','finance',true),('qa','manager-member','qa-manager','manager',true),('qa','m1','fixture-qa-1001','employee',true),('qa','m2','fixture-qa-1002','employee',true),('other','m3','fixture-other','employee',true),('other','other-seller','other-sales','sales',true);
+   INSERT INTO operations_core.employee(organization_id,id,site_id,employee_code,display_name,membership_id) VALUES ('qa','qa-1001','sa','QA1','Persona QA 01','m1'),('qa','qa-1002','sa','QA2','Persona QA 02','m2'),('other','qa-1003','sb','QA3','Otra organización ficticia','m3');
    INSERT INTO operations_core.crm_account(organization_id,id,site_id,name,name_key) VALUES ('qa','account','sa','Fictional account','fictional account'),('other','other-account','sb','Other fixture','other fixture');
    INSERT INTO operations_core.inventory_item(organization_id,id,site_id,sku,sku_key,name,unit,created_by) VALUES ('qa','qa-item','sa','QA-ITEM','qa-item','Producto ficticio','piece','qa-warehouse');
    INSERT INTO operations_core.inventory_warehouse(organization_id,id,site_id,code,code_key,name,created_by) VALUES ('qa','qa-warehouse','sa','QA-W','qa-w','Bodega ficticia','qa-warehouse');
@@ -69,6 +73,7 @@ export async function createLocalCrmFixture(){
   if(poisoned){unlock();throw Error('Fixture requires restart')}
   return {query:<T>(sql:string,params?:readonly unknown[])=>db.query<T>(sql,params?[...params]:undefined),release:async(discard:boolean)=>{if(discard)poisoned=true;unlock()}}
  }}}
+ const totem=createTotemQaAdapter(deps.pool)
  const domain={...deps,allowedOrigin:FIXTURE_ORIGIN}
  // Fixed synthetic actors per route, never a client-supplied role or identity.
  const asActor=(subject:'qa-warehouse'|'qa-operations'|'qa-finance'|'qa-manager')=>({...domain,sessions:{readVerifiedSession:async()=>({subject,activeOrganizationId:'qa',expiresAt:new Date(Date.now()+60_000).toISOString(),revoked:false})}})
@@ -89,6 +94,15 @@ export async function createLocalCrmFixture(){
    const source=new URL(request.url)
    if(source.searchParams.getAll('resource').length>1)return apiError(400)
    const resource=source.searchParams.get('resource')??'pipeline'
+   if(resource==='totem'){
+    if(!['GET','POST'].includes(request.method))return apiError(405)
+    if(source.searchParams.getAll('siteId').length!==1)return apiError(400)
+    if(source.searchParams.get('siteId')!=='sa')return apiError(404)
+    source.searchParams.delete('resource');source.searchParams.delete('siteId')
+    const init:RequestInit&{duplex?:'half'}={method:request.method,headers:request.headers}
+    if(request.body){init.body=request.body;init.duplex='half'}
+    return totem(new Request(source,init))
+   }
    if(!Object.prototype.hasOwnProperty.call(handlers,resource))return apiError(400)
    // Orders are read-only here: the synthetic sales actor must not plan work.
    if(resource==='orders'&&request.method!=='GET')return apiError(405)

@@ -49,7 +49,7 @@ it('shared dashboard refresh uses same CRM endpoint and shows actual read-only q
  await waitFor(()=>expect(screen.getByRole('status')).toHaveTextContent('Consulta completada'))
  expect(screen.getByText('Decisiones pendientes (1)')).toBeInTheDocument()
  expect(screen.getByText('Cuenta por pagar · qa-ap')).toBeInTheDocument()
- expect(screen.getByText(/Tótem es independiente/)).toBeInTheDocument()
+ expect(screen.getByText(/marcaciones del tótem QA compartido/)).toBeInTheDocument()
  expect(mock).toHaveBeenCalledTimes(3)
  expect(mock.mock.calls.every(([url])=>url.startsWith('/api/crm/qa?'))).toBe(true)
 })

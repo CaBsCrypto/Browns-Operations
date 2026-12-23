@@ -14,7 +14,7 @@ it('CRM, inventory and finance mutations update actual shared KPIs, alerts and d
  try{
   const date=new Date().toISOString().slice(0,10),future=new Date(Date.now()+86400000).toISOString(),range='&from='+date+'&to='+date
   const base=await call('management',range)
-  expect(base.operational).toMatchObject({active_people:0,attendance_in:0,opportunities_open:0,orders_open:0,positions_on_hand:0})
+  expect(base.operational).toMatchObject({active_people:2,attendance_in:0,opportunities_open:0,orders_open:0,positions_on_hand:0})
   expect(base.finance).toEqual([])
   for(const resource of ['management','alerts','approvalQueue'])await call(resource,'','POST',{},405)
   const lead=await call('pipeline','','POST',{accountId:'account',contactId:null,ownerMembershipId:'seller',title:'Fictional shared order',nextAction:'QA discover',nextActionAt:future},201)
