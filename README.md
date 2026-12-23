@@ -1,17 +1,18 @@
 # Brown's Operations
 
-Modular business operations platform by Browns Studio.
+Early-stage modular platform by Browns Studio. This public scaffold uses only newly authored demo code and synthetic fixtures. It contains no customer records, external credentials or deployed biometric matching.
 
-**Status:** early development. Product modules: Core, Access, People, CRM, Work, Finance, Inventory, Logistics, Management and Integrations.
+## Run
 
-Initial development uses synthetic data only. Attendance and access-control demonstrations are not production biometric verification or official attendance systems. No real customer data, credentials, payment services, hardware integration, or automatic deployments are included.
+Requires Node 22+ and npm.
 
-## Delivery sequence
+```sh
+npm ci
+npm test
+npm run typecheck
+npm run dev
+```
 
-1. Establish the product shell, module catalog, and isolated QA.
-2. Validate the attendance workflow.
-3. Connect CRM, orders, and operational finance.
-4. Add inventory and logistics.
-5. Review security, privacy, licenses, and real-world integrations before pilot rollout.
+Open localhost:3000. The demonstration includes a dashboard and ten-module navigation. People/Access supports declared synthetic profiles, an explicitly simulated verification, and four explicit attendance actions, separated from any access or official attendance decision. Other modules show development status. Demo state is ephemeral, not a database. Automatic Vercel deployments and cron are disabled.
 
-Built for modular evolution and explicit approvals.
+Roadmap: Core security → People/Access lab → CRM/Work/Finance → Inventory/Logistics → integrations and real-world pilot review. No claim of official labor records, physical door integration, biometric accuracy, payment or fiscal processing. The public repository does not include inherited private code unless rights, secrets and privacy have been reviewed.
