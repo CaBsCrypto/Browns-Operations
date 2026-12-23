@@ -1,0 +1,4 @@
+# Inventory — isolated QA
+
+## BO-34: product catalog, warehouses and locations
+Catalog SKU normalized unique within a site (same SKU in independent site allowed); warehouse code unique within site, location code unique within warehouse. Immutable identity/unit and placement definitions initially; changing labels or archiving with existing stock needs a later explicit audited workflow. Location foreign key binds same organization, site and warehouse. Warehouse role writes, operations/warehouse read scoped site; all additions audited. No stock quantity accepted at catalog creation, no implied inventory balance. Quantity API uses canonical integer strings and explicit units: piece counts integral, kg/l/m measured to thousandths (no float, rounding or implicit conversion), exact bounds and same-unit arithmetic. Synthetic roles and embedded PostgreSQL tests only. Native concurrency and real provider remain release gates.
