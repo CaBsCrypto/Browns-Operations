@@ -12,7 +12,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-02 | Done (adapter QA) | ca986cd; 19 new, 87 total tests; actual provider pending |
 | BO-03 | Done (isolated QA) | c4096f4; 11 new, 98 total tests |
 | BO-04 | Done (isolated QA) | f2d7bbf; 13 new, 111 total tests |
-| BO-05 | Planned | — |
+| BO-05 | Done (isolated QA) | 9bbdd03; 8 new, 119 total tests |
 | BO-06 | Planned | — |
 | BO-07 | Planned | — |
 | BO-08 | Planned | — |
@@ -70,3 +70,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-03: Transaction-local tenant isolation tested on embedded PostgreSQL; role guard, dirty connection quarantine, callback scope, rollback and ambiguous commit behavior. Deployed driver still unverified. QA: 98 tests passed (11 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 26de7c87eddf0836f3c64ea204113d1ec076b1c4; code c4096f4720ffb79cc538e112194635b77879197e. Next BO-04 protected API contract.
 
 - BO-04: Protected handler factory composes verified session, SQL repository and RLS transaction, validates bounded JSON and selectors, hides inaccessible site IDs. Request→handler→embedded PostgreSQL→Response tested; local public route intentionally returns 503 absent live provider/pool. Actual login, deployed DB and mutation CSRF gates remain. QA: 111 tests passed (13 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base d48a2502b4a4d869dc69fdd601203614a5e9434a; code f2d7bbf54336cd2dac00a2bf713dab635d8cbbe0. Next BO-05 organization and sites.
+
+- BO-05: Organization and site handlers enforce org-wide privileges, configured same origin, bounded validated inputs, protected owner provisioning and transactional audit. Synthetic onboarding authority + embedded PostgreSQL; tests confirm cross-tenant denial, duplicate conflict and complete rollback on audit failure. No real onboarding endpoint/provider. QA: 119 tests passed (8 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 27799e1bf2f4b9ca620281aa0f4296d59e00d05a; code 9bbdd0374be764346a2fc3bed5e925a749fa3de2. Next BO-06 membership and roles.
