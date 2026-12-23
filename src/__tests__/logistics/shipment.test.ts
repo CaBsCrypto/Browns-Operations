@@ -3,6 +3,7 @@ import {PGlite} from '@electric-sql/pglite'
 import {beforeAll,afterAll,it,expect} from 'vitest'
 import {readFileSync,readdirSync} from 'node:fs'
 import {createInventoryCatalogHandler} from '../../lib/server/inventory-catalog'
+import {createReturnHandler} from '../../lib/server/logistics-returns'
 import {createDeliveryHandler} from '../../lib/server/logistics-delivery'
 import {createShipmentHandler} from '../../lib/server/logistics-shipment'
 import {createReservationHandler} from '../../lib/server/inventory-reservation'
@@ -20,9 +21,9 @@ beforeAll(async()=>{
  await db.exec(`CREATE ROLE inventory_qa NOLOGIN NOSUPERUSER NOBYPASSRLS;
  GRANT USAGE ON SCHEMA operations_core TO inventory_qa;
  GRANT SELECT,UPDATE ON operations_core.organization,operations_core.site,operations_core.membership,operations_core.membership_site TO inventory_qa;
- GRANT SELECT,INSERT ON operations_core.inventory_item,operations_core.inventory_warehouse,operations_core.inventory_location,operations_core.inventory_purchase,operations_core.inventory_purchase_line,operations_core.inventory_receipt,operations_core.inventory_adjustment,operations_core.inventory_reservation,operations_core.inventory_reservation_release,operations_core.logistics_shipment,operations_core.logistics_shipment_event,operations_core.logistics_delivery_event,operations_core.audit_event TO inventory_qa;
+ GRANT SELECT,INSERT ON operations_core.inventory_item,operations_core.inventory_warehouse,operations_core.inventory_location,operations_core.inventory_purchase,operations_core.inventory_purchase_line,operations_core.inventory_receipt,operations_core.inventory_adjustment,operations_core.inventory_reservation,operations_core.inventory_reservation_release,operations_core.logistics_shipment,operations_core.logistics_shipment_event,operations_core.logistics_delivery_event,operations_core.logistics_return,operations_core.audit_event TO inventory_qa;
  GRANT SELECT,INSERT,UPDATE ON operations_core.inventory_purchase_guard,operations_core.inventory_position_guard TO inventory_qa;
- GRANT SELECT ON operations_core.logistics_shipment,operations_core.logistics_shipment_event,operations_core.inventory_reservation,operations_core.inventory_reservation_release,operations_core.inventory_active_reservation,operations_core.inventory_kardex TO inventory_qa;
+ GRANT SELECT ON operations_core.logistics_return,operations_core.logistics_shipment,operations_core.logistics_shipment_event,operations_core.inventory_reservation,operations_core.inventory_reservation_release,operations_core.inventory_active_reservation,operations_core.inventory_kardex TO inventory_qa;
  INSERT INTO operations_core.organization(id,name) VALUES('a','A'),('b','B');
  INSERT INTO operations_core.site(organization_id,id,name) VALUES('a','sa','A'),('a','sa2','A2'),('b','sb','B');
  INSERT INTO operations_core.membership(organization_id,id,subject,role,organization_wide) VALUES('a','w','warehouse-a','warehouse',false),('a','o','ops-a','operations',true),('a','s','sales-a','sales',true),('b','w','warehouse-b','warehouse',true),('a','w2','warehouse-a2','warehouse',true);
@@ -96,4 +97,29 @@ it('shortage must be explicit; completed with shortage does not silently repleni
  expect((await delivery('GET',undefined,'warehouse-b','b','sb')).status).toBe(404)
  expect((await shipment('PATCH',{action:'dispatch',reason:'Synthetic dispatch',confirmed:true},shipmentId,'ops-a').then(r=>r.json())).data.stock.onHandMinor).toBe('3')
  await expect(withTenantTransaction(pool,session(),sql=>sql.query('DELETE FROM operations_core.logistics_delivery_event WHERE id=$1',[deliveredEventId]),now)).rejects.toThrow()
+})
+const returned=(method:string,body?:unknown,subject='warehouse-a',org='a',site='sa',order?:string)=>createReturnHandler({sessions:{readVerifiedSession:async()=>session(subject,org)},pool,now,allowedOrigin:'https://qa.invalid'})(new Request('https://qa.invalid/returns?siteId='+site+(order?'&orderId='+order:'&id='+shipmentId),{method,headers:{origin:'https://qa.invalid','content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})}))
+it('warehouse physical confirmation replenishes exact return once; missing remains missing until recovered',async()=>{
+ const before=(await (await returned('GET')).json()).data.shipments[0]
+ expect(before).toMatchObject({dispatchedMinor:'7',deliveredRetainedMinor:'5',unresolvedMissingMinor:'2',returnedMinor:'0',netStockOutMinor:'7'})
+ const request={deliveryEventId:missingEventId,unit:'piece',quantityMinor:'2',returnRef:'QA found',reason:'Synthetic recovered items',evidenceLabel:'Synthetic warehouse receipt',confirmed:true,restockable:true}
+ expect((await returned('POST',{...request,restockable:false})).status).toBe(400)
+ expect((await returned('POST',request,'ops-a')).status).toBe(404)
+ const r=await returned('POST',request);expect(r.status).toBe(201);const d=(await r.json()).data
+ expect(d.stock).toMatchObject({onHandMinor:'5',availableMinor:'5',reservedMinor:'0'})
+ expect(d.reconciliation).toMatchObject({dispatchedMinor:'7',unresolvedMissingMinor:'0',returnedMinor:'2',deliveredRetainedMinor:'5',netStockOutMinor:'5'})
+ expect((await returned('POST',request)).status).toBe(200)
+ expect((await returned('POST',{...request,returnRef:'QA duplicate recovery'})).status).toBe(409)
+ expect((await returned('POST',{...request,deliveryEventId:'unknown',returnRef:'QA unknown'})).status).toBe(404)
+})
+it('delivered goods may return partially, order/shipment reconciliation preserves gross evidence',async()=>{
+ const input={deliveryEventId:deliveredEventId,unit:'piece',quantityMinor:'1',returnRef:'QA customer return',reason:'Synthetic verified return',evidenceLabel:'Synthetic warehouse receipt 2',confirmed:true,restockable:true}
+ const r=await returned('POST',input);expect(r.status).toBe(201);const d=(await r.json()).data
+ expect(d.stock.onHandMinor).toBe('6')
+ expect(d.reconciliation).toMatchObject({deliveredGrossMinor:'5',missingGrossMinor:'2',deliveredRetainedMinor:'4',unresolvedMissingMinor:'0',returnedMinor:'3',netStockOutMinor:'4',pendingMinor:'0'})
+ expect((await returned('POST',{...input,returnRef:'QA overreturn',quantityMinor:'5'})).status).toBe(409)
+ const order=await returned('GET',undefined,'ops-a','a','sa','order-one');expect((await order.json()).data.shipments).toEqual([d.reconciliation])
+ expect((await returned('GET',undefined,'warehouse-b','b','sb','order-one')).status).toBe(404)
+ expect(d.stock.events.filter((e:{source_kind:string})=>e.source_kind==='return')).toHaveLength(2)
+ await expect(withTenantTransaction(pool,session(),sql=>sql.query('DELETE FROM operations_core.logistics_return WHERE id=$1',[d.returned.id]),now)).rejects.toThrow()
 })
