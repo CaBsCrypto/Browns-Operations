@@ -29,7 +29,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-19 | Done (isolated QA) | e0226e6; 2 new, 177 total tests |
 | BO-20 | Done (isolated QA) | 530341b; 5 new, 182 total tests |
 | BO-21 | Done (isolated QA) | 3018a50; 5 new, 187 total tests |
-| BO-22 | Planned | — |
+| BO-22 | Done (isolated QA) | 8023bed; 5 new, 192 total tests |
 | BO-23 | Planned | — |
 | BO-24 | Planned | — |
 | BO-25 | Planned | — |
@@ -104,3 +104,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-20: Own account/contact entities, normalized site/company duplicate checks, safe filters and edits, audit without contact payload; CRM scoped permissions and cross-tenant rejects. Synthetic contact values in embedded DB; no outreach. QA: 182 tests passed (5 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base ac29d9a76e9cbf4a89a15a9f7c7572b282ccb208; code 530341bfe0aafc5198ce28ee63af47ab4a1e6c29. Next BO-21 prospects and opportunity pipeline.
 
 - BO-21: Account/contact-linked opportunity, active sales owner and next action, guarded transitions, revision/history and site-scoped board. Won requires later quote acceptance. Local simulated /crm board HTTP 200, shared transition policy; API tested with embedded DB and synthetic identity. QA: 187 tests passed (5 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 7e0714bd02e1561c1c6449644c74d7216c40eb4b; code 3018a50c25c06cf123e205185a9c93ac6d599b78. Next BO-22 quotes and immutable versions.
+
+- BO-22: Quote versions and lines are immutable with explicit validity, CLP/USD fixed currency, BigInt exact totals beyond JS safe-integer tested, stale edits and immature stages rejected. No actual send, tax calculation, acceptance, payments or invoicing. Embedded PG and synthetic sessions. QA: 192 tests passed (5 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base c5413e670c2fe9580dec9b130b34bb2b13fbb391; code 8023bed7ec26e67ba6a316c1db730deb40f42edc. Next BO-23 quote acceptance and one order.
