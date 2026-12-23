@@ -3,6 +3,7 @@ import {PGlite} from '@electric-sql/pglite'
 import {beforeAll,afterAll,it,expect} from 'vitest'
 import {readFileSync,readdirSync} from 'node:fs'
 import {createInventoryCatalogHandler} from '../../lib/server/inventory-catalog'
+import {createDeliveryHandler} from '../../lib/server/logistics-delivery'
 import {createShipmentHandler} from '../../lib/server/logistics-shipment'
 import {createReservationHandler} from '../../lib/server/inventory-reservation'
 import {createStockHandler} from '../../lib/server/inventory-stock'
@@ -19,7 +20,7 @@ beforeAll(async()=>{
  await db.exec(`CREATE ROLE inventory_qa NOLOGIN NOSUPERUSER NOBYPASSRLS;
  GRANT USAGE ON SCHEMA operations_core TO inventory_qa;
  GRANT SELECT,UPDATE ON operations_core.organization,operations_core.site,operations_core.membership,operations_core.membership_site TO inventory_qa;
- GRANT SELECT,INSERT ON operations_core.inventory_item,operations_core.inventory_warehouse,operations_core.inventory_location,operations_core.inventory_purchase,operations_core.inventory_purchase_line,operations_core.inventory_receipt,operations_core.inventory_adjustment,operations_core.inventory_reservation,operations_core.inventory_reservation_release,operations_core.logistics_shipment,operations_core.logistics_shipment_event,operations_core.audit_event TO inventory_qa;
+ GRANT SELECT,INSERT ON operations_core.inventory_item,operations_core.inventory_warehouse,operations_core.inventory_location,operations_core.inventory_purchase,operations_core.inventory_purchase_line,operations_core.inventory_receipt,operations_core.inventory_adjustment,operations_core.inventory_reservation,operations_core.inventory_reservation_release,operations_core.logistics_shipment,operations_core.logistics_shipment_event,operations_core.logistics_delivery_event,operations_core.audit_event TO inventory_qa;
  GRANT SELECT,INSERT,UPDATE ON operations_core.inventory_purchase_guard,operations_core.inventory_position_guard TO inventory_qa;
  GRANT SELECT ON operations_core.logistics_shipment,operations_core.logistics_shipment_event,operations_core.inventory_reservation,operations_core.inventory_reservation_release,operations_core.inventory_active_reservation,operations_core.inventory_kardex TO inventory_qa;
  INSERT INTO operations_core.organization(id,name) VALUES('a','A'),('b','B');
@@ -58,6 +59,7 @@ it('preparation from real reservation; dispatch requires explicit release and as
  expect((await shipment('POST',draft)).status).toBe(200)
  expect((await shipment('PATCH',{action:'dispatch',reason:'Synthetic early dispatch',confirmed:true},shipmentId,'ops-a')).status).toBe(409)
  expect((await reserve('PATCH',{reason:'Cannot release prepared',confirmed:true},reservationId)).status).toBe(409)
+ expect((await delivery('POST',{outcome:'delivered',unit:'piece',quantityMinor:'1',deliveryRef:'QA premature',evidenceLabel:'Synthetic evidence',reason:'Not dispatched',confirmed:true})).status).toBe(409)
  const release=await shipment('PATCH',{action:'release',reason:'Synthetic release',confirmed:true},shipmentId);expect(release.status).toBe(200);expect((await release.json()).data.status).toBe('released')
  expect((await shipment('PATCH',{action:'dispatch',reason:'Synthetic dispatch',confirmed:true},shipmentId)).status).toBe(409)
 })
@@ -72,4 +74,26 @@ it('dispatch consumes reservation once, atomically reduces on-hand, does not cha
  expect((await reserve('PATCH',{reason:'Cannot release dispatched',confirmed:true},reservationId)).status).toBe(409)
  expect((await shipment('GET',undefined,shipmentId,'warehouse-b','b','sb')).status).toBe(404)
  expect((await shipment('GET',undefined,shipmentId,'sales-a')).status).toBe(404)
+})
+const delivery=(method:string,body?:unknown,subject='ops-a',org='a',site='sa')=>createDeliveryHandler({sessions:{readVerifiedSession:async()=>session(subject,org)},pool,now,allowedOrigin:'https://qa.invalid'})(new Request('https://qa.invalid/delivery?siteId='+site+'&id='+shipmentId,{method,headers:{origin:'https://qa.invalid','content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})}))
+let deliveredEventId:string,missingEventId:string
+it('assigned actor confirms partial delivery, explicit evidence and bounded remainder',async()=>{
+ const before=await delivery('GET');expect((await before.json()).data).toMatchObject({status:'in_transit',pendingMinor:'7',deliveredMinor:'0',missingMinor:'0'})
+ const d={outcome:'delivered',unit:'piece',quantityMinor:'5',deliveryRef:'QA-D1',evidenceLabel:'Synthetic signed receipt reference',reason:'Partial handover',confirmed:true}
+ expect((await delivery('POST',d,'warehouse-a')).status).toBe(404)
+ const r=await delivery('POST',d);expect(r.status).toBe(201);const data=(await r.json()).data;deliveredEventId=data.event.id
+ expect(data.delivery).toMatchObject({status:'partial',deliveredMinor:'5',pendingMinor:'2'})
+ expect(data.event.evidenceDigest).toMatch(/^[a-f0-9]{64}$/)
+ expect((await delivery('POST',d)).status).toBe(200)
+ expect((await delivery('POST',{...d,quantityMinor:'4'})).status).toBe(409)
+ expect((await delivery('POST',{...d,deliveryRef:'QA-D2',quantityMinor:'3'})).status).toBe(409)
+})
+it('shortage must be explicit; completed with shortage does not silently replenish stock',async()=>{
+ const shortage={outcome:'missing',unit:'piece',quantityMinor:'2',deliveryRef:'QA-shortage',evidenceLabel:'Synthetic shortage report',reason:'Two unavailable at handover',confirmed:true}
+ const r=await delivery('POST',shortage);expect(r.status).toBe(201);const data=(await r.json()).data;missingEventId=data.event.id
+ expect(data.delivery).toMatchObject({status:'completed_with_shortage',deliveredMinor:'5',missingMinor:'2',pendingMinor:'0'})
+ expect((await delivery('POST',{...shortage,deliveryRef:'QA-another'})).status).toBe(409)
+ expect((await delivery('GET',undefined,'warehouse-b','b','sb')).status).toBe(404)
+ expect((await shipment('PATCH',{action:'dispatch',reason:'Synthetic dispatch',confirmed:true},shipmentId,'ops-a').then(r=>r.json())).data.stock.onHandMinor).toBe('3')
+ await expect(withTenantTransaction(pool,session(),sql=>sql.query('DELETE FROM operations_core.logistics_delivery_event WHERE id=$1',[deliveredEventId]),now)).rejects.toThrow()
 })
