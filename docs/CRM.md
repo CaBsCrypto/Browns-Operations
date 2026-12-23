@@ -1,0 +1,4 @@
+# CRM and Work — isolated QA
+
+## BO-20: account/contact directory
+Own account and contact entities (migration 012), each scoped to organization/site. Normalized customer name and optional reference are unique per site, normalized email or fallback name deduplicates contacts per account. No silent merges; a conflict is explicit. Account/contact creation and editing are same-origin, bounded, field-validated operations requiring CRM write; read and literal name/reference/email search with optional account filter require CRM read. Contacts link only to an account in the same scope, and inactive accounts hide their contacts. Mutation audit excludes names, email and phone. QA uses fictional contacts and embedded PostgreSQL; no outreach, real contact import, production database or external service. Directory responses limited to 100 results; scalable pagination and live UI remain follow-up.
