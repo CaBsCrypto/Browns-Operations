@@ -46,16 +46,9 @@ jobs:
         run: |
           set -euo pipefail
           npm run build
-          npm run start -- -H 127.0.0.1 -p 4403 > "$RUNNER_TEMP/browns-next.log" 2>&1 &
-          pid=$!
-          trap 'kill "$pid" || true' EXIT
-          for i in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:4403/ >/dev/null; then break; fi
-            sleep 1
-          done
-          curl -fsS http://127.0.0.1:4403/ >/dev/null
           export CHROMIUM="$(command -v google-chrome || command -v chromium)"
-          node scripts/browser-qa.mjs --after
+          "$CHROMIUM" --version
+          node scripts/browser-qa.mjs --after --owned-server
       - name: Current runtime dependency advisory check
         if: always()
         run: npm audit --omit=dev --audit-level=high
