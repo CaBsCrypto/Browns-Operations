@@ -30,7 +30,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-20 | Done (isolated QA) | 530341b; 5 new, 182 total tests |
 | BO-21 | Done (isolated QA) | 3018a50; 5 new, 187 total tests |
 | BO-22 | Done (isolated QA) | 8023bed; 5 new, 192 total tests |
-| BO-23 | Planned | — |
+| BO-23 | Done (isolated QA) | ddf5c00; 4 new, 196 total tests |
 | BO-24 | Planned | — |
 | BO-25 | Planned | — |
 | BO-26 | Planned | — |
@@ -106,3 +106,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-21: Account/contact-linked opportunity, active sales owner and next action, guarded transitions, revision/history and site-scoped board. Won requires later quote acceptance. Local simulated /crm board HTTP 200, shared transition policy; API tested with embedded DB and synthetic identity. QA: 187 tests passed (5 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 7e0714bd02e1561c1c6449644c74d7216c40eb4b; code 3018a50c25c06cf123e205185a9c93ac6d599b78. Next BO-22 quotes and immutable versions.
 
 - BO-22: Quote versions and lines are immutable with explicit validity, CLP/USD fixed currency, BigInt exact totals beyond JS safe-integer tested, stale edits and immature stages rejected. No actual send, tax calculation, acceptance, payments or invoicing. Embedded PG and synthetic sessions. QA: 192 tests passed (5 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base c5413e670c2fe9580dec9b130b34bb2b13fbb391; code 8023bed7ec26e67ba6a316c1db730deb40f42edc. Next BO-23 quote acceptance and one order.
+
+- BO-23: Confirmed evidence reference and sales permission, latest unexpired quote line reconciliation, unique order + immutable acceptance + won pipeline + histories in transaction. Replay returns existing order; competing acceptance conflicts; forced rollback tested. Synthetic evidence only, no external acceptance or payment. QA: 196 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 376350475c5041098a80010fa7e02eb39d94d0c5; code ddf5c0002c991c87231dabd71d433605a1ad4a51. Next BO-24 work planning and assignments.
