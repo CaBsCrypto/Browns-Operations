@@ -31,7 +31,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-21 | Done (isolated QA) | 3018a50; 5 new, 187 total tests |
 | BO-22 | Done (isolated QA) | 8023bed; 5 new, 192 total tests |
 | BO-23 | Done (isolated QA) | ddf5c00; 4 new, 196 total tests |
-| BO-24 | Planned | — |
+| BO-24 | Done (isolated QA) | 768e8e4; 4 new, 200 total tests |
 | BO-25 | Planned | — |
 | BO-26 | Planned | — |
 | BO-27 | Planned | — |
@@ -108,3 +108,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-22: Quote versions and lines are immutable with explicit validity, CLP/USD fixed currency, BigInt exact totals beyond JS safe-integer tested, stale edits and immature stages rejected. No actual send, tax calculation, acceptance, payments or invoicing. Embedded PG and synthetic sessions. QA: 192 tests passed (5 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base c5413e670c2fe9580dec9b130b34bb2b13fbb391; code 8023bed7ec26e67ba6a316c1db730deb40f42edc. Next BO-23 quote acceptance and one order.
 
 - BO-23: Confirmed evidence reference and sales permission, latest unexpired quote line reconciliation, unique order + immutable acceptance + won pipeline + histories in transaction. Replay returns existing order; competing acceptance conflicts; forced rollback tested. Synthetic evidence only, no external acceptance or payment. QA: 196 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 376350475c5041098a80010fa7e02eb39d94d0c5; code ddf5c0002c991c87231dabd71d433605a1ad4a51. Next BO-24 work planning and assignments.
+
+- BO-24: Order owner, due dates, bounded tasks, active site operations membership and explicit assignment/reassignment history. Order row lock and revision checks; start/complete only by assignee; no automatic closing. Work projection excludes amounts. Embedded PostgreSQL synthetic QA. QA: 200 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 1fd587df51585cc8d07204e5ebf729fee17e4af9; code 768e8e4e4b2398a01ebb088f7457e8e2ff60c685. Next BO-25 evidence and incidents.
