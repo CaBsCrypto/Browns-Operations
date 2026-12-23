@@ -46,7 +46,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-36 | Done (isolated QA) | fad78ec; 2 new, 233 total tests |
 | BO-37 | Partial (native concurrency pending) | 14fde10; 2 new, 235 total tests |
 | BO-38 | Done (isolated QA) | 5a18f65; 2 new, 237 total tests |
-| BO-39 | Planned | — |
+| BO-39 | Done (isolated QA) | 782ac9c; 2 new, 239 total tests |
 | BO-40 | Planned | — |
 | BO-41 | Planned | — |
 | BO-42 | Planned | — |
@@ -138,3 +138,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-37: Order-linked immutable reservation/release, shared position guard upsert and exact available stock prevents adjustment of reserved amount. Competing submitted requests with serialized single embedded lease produce one success and one conflict; no native multi-connection PG proof. PARTIAL: independently verify concurrent native connections and rollback on real QA PostgreSQL before release; continue BO-38 isolated. QA: 235 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 5f4f7b3627ff4d45ab5feaf75d364463b485563a; code 14fde10f7ae6c66519b3adcd78ca5b93b3b7c20f. Next BO-38 preparation and dispatch (isolated; native concurrency gate remains).
 
 - BO-38: One assigned shipment per active reservation; explicit release before assigned actor dispatch, cancel before dispatch, retry-safe event history. Dispatch consumes exact reserved amount as kardex outflow atomically and reservation no longer active. General release prevented while shipment owns reservation. Isolated QA only; native concurrency still pending BO-37. QA: 237 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 2b61113aa8a8a33912cbf2a1e33a35eb77ad70af; code 5a18f653adcbf4c96cc467e2d7a916956882af7a. Next BO-39 delivery confirmations, evidence and shortages.
+
+- BO-39: Assigned actor confirmation after dispatch, exact partial delivered/missing quantities with bounded text evidence, digest of label and reason; immutable unique retry-safe events and no over-accounting. Shortage explicit, no automatic return; no real recipient or evidence verification. QA: 239 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 95945f894228477ad5c4ad2b13e3627b9f0e3da6; code 782ac9c476b5a3d506d9c41cca21ff96723de484. Next BO-40 physical returns and stock/order reconciliation.
