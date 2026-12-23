@@ -47,7 +47,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-37 | Partial (native concurrency pending) | 14fde10; 2 new, 235 total tests |
 | BO-38 | Done (isolated QA) | 5a18f65; 2 new, 237 total tests |
 | BO-39 | Done (isolated QA) | 782ac9c; 2 new, 239 total tests |
-| BO-40 | Planned | — |
+| BO-40 | Done (isolated QA) | 3b225ee; 2 new, 241 total tests |
 | BO-41 | Planned | — |
 | BO-42 | Planned | — |
 | BO-43 | Planned | — |
@@ -140,3 +140,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-38: One assigned shipment per active reservation; explicit release before assigned actor dispatch, cancel before dispatch, retry-safe event history. Dispatch consumes exact reserved amount as kardex outflow atomically and reservation no longer active. General release prevented while shipment owns reservation. Isolated QA only; native concurrency still pending BO-37. QA: 237 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 2b61113aa8a8a33912cbf2a1e33a35eb77ad70af; code 5a18f653adcbf4c96cc467e2d7a916956882af7a. Next BO-39 delivery confirmations, evidence and shortages.
 
 - BO-39: Assigned actor confirmation after dispatch, exact partial delivered/missing quantities with bounded text evidence, digest of label and reason; immutable unique retry-safe events and no over-accounting. Shortage explicit, no automatic return; no real recipient or evidence verification. QA: 239 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 95945f894228477ad5c4ad2b13e3627b9f0e3da6; code 782ac9c476b5a3d506d9c41cca21ff96723de484. Next BO-40 physical returns and stock/order reconciliation.
+
+- BO-40: Warehouse-confirmed restockable returns bounded by source delivered/missing event, unique reference and replay-safe immutable stock inflow through same position guard. Reconcile each shipment/order by item/unit: dispatched equals retained + unresolved + returned + pending. No automatic restock from missing, no refund or physical claim; isolated QA. QA: 241 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 5906c69806667587e03ab21f4822a1b093d620e7; code 3b225ee2480f39e580fde4ef4fd79986ef27611c. Next BO-41 integrated logistics QA (native concurrency remains open).
