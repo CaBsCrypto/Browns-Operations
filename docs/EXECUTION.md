@@ -14,7 +14,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-04 | Done (isolated QA) | f2d7bbf; 13 new, 111 total tests |
 | BO-05 | Done (isolated QA) | 9bbdd03; 8 new, 119 total tests |
 | BO-06 | Done (isolated QA) | 4d149cd; 6 new, 125 total tests |
-| BO-07 | Planned | — |
+| BO-07 | Done (isolated QA) | 34fe2e7; 6 new, 131 total tests |
 | BO-08 | Planned | — |
 | BO-09 | Planned | — |
 | BO-10 | Planned | — |
@@ -74,3 +74,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-05: Organization and site handlers enforce org-wide privileges, configured same origin, bounded validated inputs, protected owner provisioning and transactional audit. Synthetic onboarding authority + embedded PostgreSQL; tests confirm cross-tenant denial, duplicate conflict and complete rollback on audit failure. No real onboarding endpoint/provider. QA: 119 tests passed (8 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 27799e1bf2f4b9ca620281aa0f4296d59e00d05a; code 9bbdd0374be764346a2fc3bed5e925a749fa3de2. Next BO-06 membership and roles.
 
 - BO-06: Internal invitation, subject-bound acceptance, role and site changes, revocation and transactional audit. Owner grants/self-escalation blocked; cross-tenant, replay, expiry and revoked acceptance tested. Synthetic identity adapter plus embedded PostgreSQL; no external messages or production provider. QA: 125 tests passed (6 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 62b4c74193022480998f9530828f0fd47149e5dd; code 4d149cd78518527733f9fd7b98a692b8d594536e. Next BO-07 audit query.
+
+- BO-07: Owner/admin audit handler uses tenant scope, bounded filters and stable microsecond time/ID pagination; append-only database permissions tested. New composite index not yet measured on production workload. No live API provider. QA: 131 tests passed (6 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 2ec5af8015f387ae3984ac0bd3315152ace36938; code 34fe2e7086a13c83665a477e5d9863110074e1f5. Next BO-08 platform QA gate.
