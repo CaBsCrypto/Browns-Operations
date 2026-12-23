@@ -50,8 +50,8 @@ export function createWorkEvidenceHandler(deps:Deps){
     if(!task)throw new ApiFault(404)
     if(order.owner_membership_id!==ctx.membershipId&&task.assignee_membership_id!==ctx.membershipId)throw new ApiFault(403)
     const evidenceId=randomUUID(),digest=createHash('sha256').update(content).digest('hex')
-    const row=(await sql.query<EvidenceRow>(`INSERT INTO operations_core.work_evidence(organization_id,id,order_id,site_id,task_id,filename,mime_type,content,content_digest,created_by)
-    VALUES($1,$2,$3,$4,$5,$6,'text/plain',$7,$8,$9) RETURNING ${meta}`,[org,evidenceId,orderId,siteId,taskId,filename,content,digest,ctx.subject])).rows[0]
+    const row=(await sql.query<EvidenceRow>(`INSERT INTO operations_core.work_evidence(organization_id,id,order_id,site_id,task_id,filename,mime_type,content,content_digest,created_by,order_revision)
+    VALUES($1,$2,$3,$4,$5,$6,'text/plain',$7,$8,$9,$10) RETURNING ${meta}`,[org,evidenceId,orderId,siteId,taskId,filename,content,digest,ctx.subject,order.revision])).rows[0]
     await auditDomain(sql,org,ctx.subject,'work:write','work_evidence',evidenceId)
     return row
    })

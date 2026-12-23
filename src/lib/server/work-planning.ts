@@ -22,9 +22,9 @@ export async function verifyOperationsMember(sql:SqlExecutor,org:string,siteId:s
  AND (m.organization_wide OR EXISTS(SELECT 1 FROM operations_core.membership_site s WHERE s.organization_id=m.organization_id AND s.membership_id=m.id AND s.site_id=$3)) FOR SHARE`,[org,id,siteId,now.toISOString()])
  if(member.rows.length!==1)throw new ApiFault(404)
 }
-export async function appendWorkHistory(sql:SqlExecutor,org:string,actor:string,order:WorkOrderRow,reason:string){
+export async function appendWorkHistory(sql:SqlExecutor,org:string,actor:string,order:WorkOrderRow,reason:string,action:'work:write'|'work:approve'='work:write'){
  await sql.query('INSERT INTO operations_core.work_order_history(organization_id,order_id,revision,status,actor_subject,reason) VALUES($1,$2,$3,$4,$5,$6)',[org,order.id,order.revision,order.status,actor,reason])
- await auditDomain(sql,org,actor,'work:write','work_order',order.id)
+ await auditDomain(sql,org,actor,action,'work_order',order.id)
 }
 export function createWorkPlanningHandler(deps:Deps){
  return async(request:Request):Promise<Response>=>{
