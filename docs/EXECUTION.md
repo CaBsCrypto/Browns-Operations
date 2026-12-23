@@ -48,7 +48,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-38 | Done (isolated QA) | 5a18f65; 2 new, 237 total tests |
 | BO-39 | Done (isolated QA) | 782ac9c; 2 new, 239 total tests |
 | BO-40 | Done (isolated QA) | 3b225ee; 2 new, 241 total tests |
-| BO-41 | Planned | — |
+| BO-41 | Partial (native concurrency pending) | 4c83287; 1 new, 242 total tests |
 | BO-42 | Planned | — |
 | BO-43 | Planned | — |
 | BO-44 | Planned | — |
@@ -142,3 +142,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-39: Assigned actor confirmation after dispatch, exact partial delivered/missing quantities with bounded text evidence, digest of label and reason; immutable unique retry-safe events and no over-accounting. Shortage explicit, no automatic return; no real recipient or evidence verification. QA: 239 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 95945f894228477ad5c4ad2b13e3627b9f0e3da6; code 782ac9c476b5a3d506d9c41cca21ff96723de484. Next BO-40 physical returns and stock/order reconciliation.
 
 - BO-40: Warehouse-confirmed restockable returns bounded by source delivered/missing event, unique reference and replay-safe immutable stock inflow through same position guard. Reconcile each shipment/order by item/unit: dispatched equals retained + unresolved + returned + pending. No automatic restock from missing, no refund or physical claim; isolated QA. QA: 241 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 5906c69806667587e03ab21f4822a1b093d620e7; code 3b225ee2480f39e580fde4ef4fd79986ef27611c. Next BO-41 integrated logistics QA (native concurrency remains open).
+
+- BO-41: Fresh synthetic identities only then actual handlers create accepted sale, catalog, purchase and partial receipt, competing serialized reservation requests, release, dispatch with forced audit rollback, partial delivery, missing and returns. Stock and order reconcile; tenant and role isolation. PARTIAL because native multi-connection concurrent evidence still unavailable; continue isolated management QA. QA: 242 tests passed (1 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 346eadce122954d2bab7b1ba937335c806c2c9b4; code 4c83287b1a466b65fd4b32cfbad25960ab64e0ec. Next BO-42 management KPI dashboard (isolated).
