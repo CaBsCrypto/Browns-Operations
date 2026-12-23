@@ -1,0 +1,68 @@
+import {randomUUID} from 'node:crypto'
+import {ApiFault,apiError,apiSuccess,authorizedApi,mapApiError,readJsonObject,validId,type ApiDependencies} from './core-api'
+import type {SqlExecutor} from './tenant-transaction'
+export const ATTENDANCE_ACTIONS=['in','break_start','break_end','out'] as const
+export type MarkAction=typeof ATTENDANCE_ACTIONS[number]
+export type MarkState='outside'|'working'|'break'
+export function markState(last:MarkAction|null):MarkState{
+ return last===null||last==='out'?'outside':last==='break_start'?'break':'working'
+}
+const next:Record<MarkState,readonly MarkAction[]>={outside:['in'],working:['break_start','out'],break:['break_end']}
+export function allowedMark(last:MarkAction|null,candidate:MarkAction):boolean{return next[markState(last)].includes(candidate)}
+export type AttendanceDependencies=ApiDependencies&{allowedOrigin:string}
+export type MarkRow={id:string;employee_id:string;site_id:string;sequence:number;action:MarkAction;source:'session';claimed_device_at:Date|string|null;received_at:Date|string}
+export function markView(row:MarkRow){
+ return {id:row.id,employeeId:row.employee_id,siteId:row.site_id,sequence:row.sequence,action:row.action,source:row.source,
+ claimedDeviceAt:row.claimed_device_at?new Date(row.claimed_device_at).toISOString():null,receivedAt:new Date(row.received_at).toISOString()}
+}
+function requireOrigin(request:Request,configured:string){
+ let origin:string;try{origin=new URL(configured).origin}catch{throw new ApiFault(503)}
+ if(!origin.startsWith('https://')||request.headers.get('origin')!==origin||request.headers.get('sec-fetch-site')==='cross-site')throw new ApiFault(403)
+}
+function deviceInstant(value:unknown):string|null{
+ if(value===null)return null
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)||!Number.isFinite(Date.parse(value))||new Date(value).toISOString().slice(0,19)!==value.slice(0,19))throw new ApiFault(400)
+ return new Date(value).toISOString()
+}
+async function audit(sql:SqlExecutor,org:string,actor:string,id:string){
+ await sql.query(`INSERT INTO operations_core.audit_event(organization_id,id,actor_subject,action,resource_type,resource_id,outcome,occurred_at,correlation_id)
+ VALUES($1,$2,$3,'attendance:self','attendance_event',$4,'allowed',now(),$5)`,[org,randomUUID(),actor,id,randomUUID()])
+}
+export const MARK_COLUMNS='id,employee_id,site_id,sequence,action,source,claimed_device_at,received_at'
+export function createAttendanceHandler(deps:AttendanceDependencies){
+ return async(request:Request):Promise<Response>=>{
+  if(request.method!=='POST')return apiError(405)
+  try{
+   requireOrigin(request,deps.allowedOrigin)
+   const params=new URL(request.url).searchParams,siteId=params.get('siteId')
+   if(params.size!==1||!siteId||!validId(siteId))throw new ApiFault(400)
+   const input=await readJsonObject(request)
+   const keys=['action','confirmed','claimedDeviceAt']
+   if(Object.keys(input).length!==keys.length||Object.keys(input).some(k=>!keys.includes(k))||input.confirmed!==true||typeof input.action!=='string'||!ATTENDANCE_ACTIONS.includes(input.action as MarkAction))throw new ApiFault(400)
+   const action=input.action as MarkAction,claimed=deviceInstant(input.claimedDeviceAt)
+   // No selected subject from caller; the authenticated person can only
+   // register their own event. Later totem credentials require a distinct adapter.
+   const session=await deps.sessions.readVerifiedSession(request)
+   if(!session)throw new ApiFault(401)
+   const data=await authorizedApi(request,{action:'attendance:self',siteId,targetSubject:session.subject},{...deps,sessions:{readVerifiedSession:async()=>session}},async(sql,ctx)=>{
+    const org=ctx.organizationId
+    const employee=(await sql.query<{id:string}>('SELECT id FROM operations_core.employee WHERE organization_id=$1 AND site_id=$2 AND membership_id=$3 AND active FOR UPDATE',[org,siteId,ctx.membershipId])).rows[0]
+    if(!employee)throw new ApiFault(404)
+    // The employee row serializes sequence/transition checks on the same DB.
+    const previous=(await sql.query<{sequence:number;action:MarkAction}>('SELECT sequence,action FROM operations_core.attendance_event WHERE organization_id=$1 AND employee_id=$2 ORDER BY sequence DESC LIMIT 1',[org,employee.id])).rows[0]
+    if(!allowedMark(previous?.action??null,action))throw new ApiFault(409)
+    const now=(deps.now??(()=>new Date()))()
+    // Online-only lane: retain a device claim, never use it as authoritative
+    // sequence order. Offline reconciliation is a separate upcoming workflow.
+    if(claimed&&Math.abs(Date.parse(claimed)-now.getTime())>5*60_000)throw new ApiFault(400)
+    const id=randomUUID()
+    const result=await sql.query<MarkRow>(`INSERT INTO operations_core.attendance_event(organization_id,id,employee_id,site_id,sequence,action,source,claimed_device_at,received_at,actor_subject)
+    VALUES($1,$2,$3,$4,$5,$6,'session',$7,$8,$9) RETURNING ${MARK_COLUMNS}`,
+    [org,id,employee.id,siteId,(previous?.sequence??0)+1,action,claimed,now.toISOString(),ctx.subject])
+    await audit(sql,org,ctx.subject,id)
+    return markView(result.rows[0])
+   })
+   return apiSuccess(data,201)
+  }catch(error){return mapApiError(error)}
+ }
+}
