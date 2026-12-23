@@ -43,7 +43,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-33 | Done (isolated QA) | 8677a31; 1 new, 226 total tests |
 | BO-34 | Done (isolated QA) | 4b79645; 3 new, 229 total tests |
 | BO-35 | Done (isolated QA) | cb1f3dc; 2 new, 231 total tests |
-| BO-36 | Planned | — |
+| BO-36 | Done (isolated QA) | fad78ec; 2 new, 233 total tests |
 | BO-37 | Planned | — |
 | BO-38 | Planned | — |
 | BO-39 | Planned | — |
@@ -132,3 +132,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-34: Immutable site-scoped catalog SKU, warehouse and location identifiers with normalized uniqueness, composite location/site parent constraint, separate read/write permissions and audit. Exact integer pieces or thousandths kg/l/m via canonical strings. No inferred stock. Synthetic QA only; label amendments/archive deferred until stock rules. QA: 229 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 2a13b3f3eb62bd457193520816827ff1ba28978f; code 4b796453d6bd871cee097ddd388b262854560171. Next BO-35 purchase orders and partial receipts.
 
 - BO-35: Site-bound multi-line purchase with exact item units; explicit single-line receipt at scoped location, immutable normalized reference and canonical retry digest, purchase row guard and no overreceipt. State derived from receipt totals. Synthetic QA, no actual procurement or native concurrency claim. QA: 231 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base db666990456e72d50d3529bf5574325b165bdcf7; code cb1f3dc747bc8fb0b9f06a1406ff9d9b0e2b0474. Next BO-36 stock ledger and adjustments.
+
+- BO-36: Security-invoker receipt + immutable adjustment ledger, exact scoped stock snapshot and traceable reason/actor/reference, position guard and no negative adjustment; retry does not duplicate stock, no stock from unreceived order. Availability before reservation equals on-hand; native concurrency and physical stock pending. QA: 233 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 1d8dac4d6797072ef1e3d2803cf8cb9e962d2066; code fad78eca7caa16bbc24d10df4e1bf3d8116b6c67. Next BO-37 reservation and release with concurrent guard.
