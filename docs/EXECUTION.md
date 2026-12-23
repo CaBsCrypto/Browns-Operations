@@ -23,7 +23,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-13 | Done (isolated QA) | f746c0b; 4 new, 156 total tests |
 | BO-14 | Done (isolated QA) | 969df8d; 4 new, 160 total tests |
 | BO-15 | Done (isolated QA) | a6e4571; 4 new, 164 total tests |
-| BO-16 | Planned | — |
+| BO-16 | Done (isolated QA) | 5283365; 5 new, 169 total tests |
 | BO-17 | Planned | — |
 | BO-18 | Planned | — |
 | BO-19 | Planned | — |
@@ -92,3 +92,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-14: Separate claimed device, server receive and DB synchronization timestamps; legacy unknown left null. Self/HR site-scoped history, stable pagination and operational clock/sync flags without inferred punches. Synthetic QA, no offline worker or official attendance. QA: 160 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 6b943f83560fc41dc46a2ea220883487035aa477; code 969df8d90f949a1373d706568a92063cdd01106c. Next BO-15 correction requests and approval.
 
 - BO-15: Explicit correction proposal for existing event and independent HR approval/rejection; requester cannot decide, reason required, RLS/site/employee scope, original mark and receipt unchanged. Append-only decision and audit; no payroll or inferred/missing punch. Synthetic session and embedded PostgreSQL. QA: 164 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base b9f1e55e2201e940430ec1010890596d1f3b1c99; code a6e45712a0973e67e5052c520ca868276212d96c. Next BO-16 attendance reports and export.
+
+- BO-16: Report totals count actual four event types, preserve original timestamps and explicitly project approved correction separately. Scoped self/HR review, formula-safe CSV, bounded range and fail closed over 5,000 events. Synthetic identity and embedded PostgreSQL, no payroll claim. QA: 169 tests passed (5 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 87ae6a6a3983bfb5b5bec0e3fa97bd1e3bc920be; code 52833656ced2153cbc905ff56a2bb52576b7e421. Next BO-17 consent and independent 1:1 credential contract.
