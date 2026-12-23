@@ -13,7 +13,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-03 | Done (isolated QA) | c4096f4; 11 new, 98 total tests |
 | BO-04 | Done (isolated QA) | f2d7bbf; 13 new, 111 total tests |
 | BO-05 | Done (isolated QA) | 9bbdd03; 8 new, 119 total tests |
-| BO-06 | Planned | — |
+| BO-06 | Done (isolated QA) | 4d149cd; 6 new, 125 total tests |
 | BO-07 | Planned | — |
 | BO-08 | Planned | — |
 | BO-09 | Planned | — |
@@ -72,3 +72,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-04: Protected handler factory composes verified session, SQL repository and RLS transaction, validates bounded JSON and selectors, hides inaccessible site IDs. Request→handler→embedded PostgreSQL→Response tested; local public route intentionally returns 503 absent live provider/pool. Actual login, deployed DB and mutation CSRF gates remain. QA: 111 tests passed (13 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base d48a2502b4a4d869dc69fdd601203614a5e9434a; code f2d7bbf54336cd2dac00a2bf713dab635d8cbbe0. Next BO-05 organization and sites.
 
 - BO-05: Organization and site handlers enforce org-wide privileges, configured same origin, bounded validated inputs, protected owner provisioning and transactional audit. Synthetic onboarding authority + embedded PostgreSQL; tests confirm cross-tenant denial, duplicate conflict and complete rollback on audit failure. No real onboarding endpoint/provider. QA: 119 tests passed (8 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 27799e1bf2f4b9ca620281aa0f4296d59e00d05a; code 9bbdd0374be764346a2fc3bed5e925a749fa3de2. Next BO-06 membership and roles.
+
+- BO-06: Internal invitation, subject-bound acceptance, role and site changes, revocation and transactional audit. Owner grants/self-escalation blocked; cross-tenant, replay, expiry and revoked acceptance tested. Synthetic identity adapter plus embedded PostgreSQL; no external messages or production provider. QA: 125 tests passed (6 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 62b4c74193022480998f9530828f0fd47149e5dd; code 4d149cd78518527733f9fd7b98a692b8d594536e. Next BO-07 audit query.
