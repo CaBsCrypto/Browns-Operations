@@ -35,7 +35,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-25 | Done (isolated QA) | 26cd8fd; 4 new, 204 total tests |
 | BO-26 | Done (isolated QA) | ee40825; 4 new, 208 total tests |
 | BO-27 | Done (isolated QA) | f5cf76a; 1 new, 209 total tests |
-| BO-28 | Planned | — |
+| BO-28 | Done (isolated QA) | c44c0af; 4 new, 213 total tests |
 | BO-29 | Planned | — |
 | BO-30 | Planned | — |
 | BO-31 | Planned | — |
@@ -116,3 +116,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-26: Site-scoped owner submission requires completed tasks, fresh evidence and no open incidents; distinct manager review denies contributors even after role changes. Rejection/reopening resets a chosen task, requires fresh evidence and retains immutable decisions/history. Synthetic embedded QA only. QA: 208 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 0f42730382c869cd78c8f66c0f1838f3ada6ffa3; code ee4082527a94b0ffeb5c4238b81c7ebc9d15846b. Next BO-27 integrated CRM-to-work QA.
 
 - BO-27: One fresh embedded PG fixture exercises actual domain handlers from account/contact through sale, immutable quote revision, acceptance replay, work tasks, incident, evidence and independent closure. Wrong-tenant, stale, unconfirmed, conflicting and blocked operations rejected; final database state reconciled. No real customer, browser session or payment. QA: 209 tests passed (1 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base f6c0fd5d4cc7d53b6b467643a9526d2bd07bab45; code f5cf76a4578f6e0411f71ec01ede3f4913c225d8. Next BO-28 exact money and currency model.
+
+- BO-28: Shared CLP zero-decimal and USD two-decimal money contract with canonical minor-unit strings, BigInt, bounds, strict major-unit conversion, same-currency arithmetic and no floating point or implicit exchange. Quote validation uses it without regressions. No real financial transactions. QA: 213 tests passed (4 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base b5c9ca4e39caeab99b95280405e1872a5caf7f19; code c44c0af69096ee5cc740fc225607fba740ec7d15. Next BO-29 accounts receivable and sales records.
