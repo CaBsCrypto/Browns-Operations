@@ -40,3 +40,19 @@ not reflect CRM QA creates or stage updates.
 
 ### Native cold restoration (local disposable only)
 Use reviewed PostgreSQL 16 binaries (including initdb/pg_ctl/postgres), a separate test-only pg driver, locked application dependencies, an unprivileged local disposable test machine, and free loopback port 5432. Run `BROWNS_NATIVE_RECOVERY=1 BROWNS_RECOVERY_POSTGRES_BIN=/reviewed/pg16/bin BROWNS_NATIVE_QA_DRIVER=/temporary/pg-driver bash qa/native-cold-recovery.sh`. Wrapper generates unique temporary directories and random credentials; stops only owned clusters and removes its own temporary data after verified shutdown. Do not point this at an actual customer database. It verifies a full cold physical data directory copy into a distinct restored cluster; no hot/PITR or managed-provider backup guarantee. The optional test is skipped by default. See docs/EXECUTION.md for observed PostgreSQL 16.16 results.
+
+### Local totem attendance workflow
+Run `BROWNS_LOCAL_TOTEM_QA=1 npm run dev -- --hostname 127.0.0.1 --port 4488`
+and open `http://127.0.0.1:4488/totem`. Select a fixed fictional profile
+and verify the demo selection: this queries history but does not register a
+mark. Confirm entrance, break start/end and exit explicitly; verify again to
+read the stored events. Terminal alternative-code verification and attendance
+history/receipt handlers run against a real embedded SQL fixture (the codes
+are universal, publicly displayed demo values, not authentication). For an
+ambiguous response the pending key stays in browser-tab memory; choose receipt
+recovery or retry that same key. A reload clears pending UI state; restart of
+the dev server clears all fixture data. At most 200 requests per server
+instance; no actual biometrics, customer data, device authentication, official
+attendance, offline sync or external DB. Production stays disabled even when
+the variable is set. Do not bind or proxy this server outside loopback.
+CRM and management QA fixtures are separate.
