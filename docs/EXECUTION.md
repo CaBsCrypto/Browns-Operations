@@ -10,7 +10,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 |---|---|---|
 | BO-01 | Done (contract QA) | 1761718; 18 new, 68 total tests; synthetic adapters |
 | BO-02 | Done (adapter QA) | ca986cd; 19 new, 87 total tests; actual provider pending |
-| BO-03 | Planned | — |
+| BO-03 | Done (isolated QA) | c4096f4; 11 new, 98 total tests |
 | BO-04 | Planned | — |
 | BO-05 | Planned | — |
 | BO-06 | Planned | — |
@@ -66,3 +66,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-01: server-only authorization contract with verified-session authority and current org/membership/site lookup. Forged request fields cannot elevate privilege; missing/revoked/expired sessions denied, provider/DB failures return generic denial, expiry rechecked after lookup. QA: 68/68 tests (18 added; synthetic contracts + existing embedded PostgreSQL), TypeScript and production-mode build passed; local static dashboard HTTP 200. Self-reviewed (not independent audit); no live identity provider, DB or protected route verified. Base 69d599bc5d9b052d03afa789d43d21bdf73838c0; code commit 1761718fb5eeb6805d8246e43e9d4f87f63555bc. Next BO-02: credential verification adapter; no production credentials or services.
 
 - BO-02: opaque credential adapter reads only a fixed cookie, hashes it and verifies matching current server-side session record; duplicate/malformed cookies, expiry, revocation and forged claims rejected. 19 added tests, 87 total passed; typecheck/build and local root HTTP 200. Self-review; synthetic store, no provider issuing sessions or persistent identity integration, no browser login, no production claim. Base a0bd5cb5db806f42221d1da50a324962cd7630a7; code ca986cdaede4a5f6362d73c82c157e6818bcaf5d. Next BO-03 transactional PostgreSQL adapter.
+
+- BO-03: Transaction-local tenant isolation tested on embedded PostgreSQL; role guard, dirty connection quarantine, callback scope, rollback and ambiguous commit behavior. Deployed driver still unverified. QA: 98 tests passed (11 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 26de7c87eddf0836f3c64ea204113d1ec076b1c4; code c4096f4720ffb79cc538e112194635b77879197e. Next BO-04 protected API contract.
