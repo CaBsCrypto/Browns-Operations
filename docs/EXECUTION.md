@@ -41,7 +41,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-31 | Done (isolated QA) | e9a73d9; 3 new, 222 total tests |
 | BO-32 | Done (isolated QA) | 5bdc4ef; 3 new, 225 total tests |
 | BO-33 | Done (isolated QA) | 8677a31; 1 new, 226 total tests |
-| BO-34 | Planned | — |
+| BO-34 | Done (isolated QA) | 4b79645; 3 new, 229 total tests |
 | BO-35 | Planned | — |
 | BO-36 | Planned | — |
 | BO-37 | Planned | — |
@@ -128,3 +128,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-32: Immutable manually confirmed cash movements and one-to-one matched settlement events, exact amount/currency/direction, scoped unique references and snapshot per-currency signed net plus unmatched differences. Synthetic records only; no bank verification; corrections require future audited workflow. QA: 225 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base a032e0a0dee0f4b07c7bfa16121e688772bf1456; code 5bdc4efe552994815f01e28c1da40567e3ecd34b. Next BO-33 financial report and integrated commercial QA.
 
 - BO-33: Single-snapshot currency-specific operational totals, approved versus pending/rejected AP, due and overdue balances, separate confirmed cash and unmatched amounts. Fresh handler-to-embedded-PG journey creates quote revision, accepted order, receivable, partial settlement and cash match plus USD outgoing AP, cutoff and scope tests. Current approval/match state, not historical accounting or bank proof. QA: 226 tests passed (1 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 022edc9df17548496f4fa15639ca521ca25869c2; code 8677a3184804e663ebf0bc43ea7913693954b703. Next BO-34 inventory catalog warehouses units.
+
+- BO-34: Immutable site-scoped catalog SKU, warehouse and location identifiers with normalized uniqueness, composite location/site parent constraint, separate read/write permissions and audit. Exact integer pieces or thousandths kg/l/m via canonical strings. No inferred stock. Synthetic QA only; label amendments/archive deferred until stock rules. QA: 229 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 2a13b3f3eb62bd457193520816827ff1ba28978f; code 4b796453d6bd871cee097ddd388b262854560171. Next BO-35 purchase orders and partial receipts.
