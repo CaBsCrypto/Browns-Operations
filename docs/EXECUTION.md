@@ -44,7 +44,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-34 | Done (isolated QA) | 4b79645; 3 new, 229 total tests |
 | BO-35 | Done (isolated QA) | cb1f3dc; 2 new, 231 total tests |
 | BO-36 | Done (isolated QA) | fad78ec; 2 new, 233 total tests |
-| BO-37 | Planned | — |
+| BO-37 | Partial (native concurrency pending) | 14fde10; 2 new, 235 total tests |
 | BO-38 | Planned | — |
 | BO-39 | Planned | — |
 | BO-40 | Planned | — |
@@ -134,3 +134,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-35: Site-bound multi-line purchase with exact item units; explicit single-line receipt at scoped location, immutable normalized reference and canonical retry digest, purchase row guard and no overreceipt. State derived from receipt totals. Synthetic QA, no actual procurement or native concurrency claim. QA: 231 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base db666990456e72d50d3529bf5574325b165bdcf7; code cb1f3dc747bc8fb0b9f06a1406ff9d9b0e2b0474. Next BO-36 stock ledger and adjustments.
 
 - BO-36: Security-invoker receipt + immutable adjustment ledger, exact scoped stock snapshot and traceable reason/actor/reference, position guard and no negative adjustment; retry does not duplicate stock, no stock from unreceived order. Availability before reservation equals on-hand; native concurrency and physical stock pending. QA: 233 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 1d8dac4d6797072ef1e3d2803cf8cb9e962d2066; code fad78eca7caa16bbc24d10df4e1bf3d8116b6c67. Next BO-37 reservation and release with concurrent guard.
+
+- BO-37: Order-linked immutable reservation/release, shared position guard upsert and exact available stock prevents adjustment of reserved amount. Competing submitted requests with serialized single embedded lease produce one success and one conflict; no native multi-connection PG proof. PARTIAL: independently verify concurrent native connections and rollback on real QA PostgreSQL before release; continue BO-38 isolated. QA: 235 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 5f4f7b3627ff4d45ab5feaf75d364463b485563a; code 14fde10f7ae6c66519b3adcd78ca5b93b3b7c20f. Next BO-38 preparation and dispatch (isolated; native concurrency gate remains).
