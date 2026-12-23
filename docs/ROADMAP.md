@@ -15,3 +15,9 @@ Each phase moves from planned → coded → isolated QA → user/pilot validatio
 | E8 | SaaS | Verified second tenant, onboarding, volume and support model, operational procedures |
 
 Keep deployment disabled in development. Do not connect real biometric templates, customer records, payments, payroll or hardware until each acceptance gate is cleared.
+
+
+## Detailed execution
+
+- [50-step Scrum backlog and acceptance gates](SCRUM-BACKLOG.md)
+- [Execution status and verified evidence](EXECUTION.md)
