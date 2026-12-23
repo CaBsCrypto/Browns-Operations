@@ -11,7 +11,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-01 | Done (contract QA) | 1761718; 18 new, 68 total tests; synthetic adapters |
 | BO-02 | Done (adapter QA) | ca986cd; 19 new, 87 total tests; actual provider pending |
 | BO-03 | Done (isolated QA) | c4096f4; 11 new, 98 total tests |
-| BO-04 | Planned | — |
+| BO-04 | Done (isolated QA) | f2d7bbf; 13 new, 111 total tests |
 | BO-05 | Planned | — |
 | BO-06 | Planned | — |
 | BO-07 | Planned | — |
@@ -68,3 +68,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-02: opaque credential adapter reads only a fixed cookie, hashes it and verifies matching current server-side session record; duplicate/malformed cookies, expiry, revocation and forged claims rejected. 19 added tests, 87 total passed; typecheck/build and local root HTTP 200. Self-review; synthetic store, no provider issuing sessions or persistent identity integration, no browser login, no production claim. Base a0bd5cb5db806f42221d1da50a324962cd7630a7; code ca986cdaede4a5f6362d73c82c157e6818bcaf5d. Next BO-03 transactional PostgreSQL adapter.
 
 - BO-03: Transaction-local tenant isolation tested on embedded PostgreSQL; role guard, dirty connection quarantine, callback scope, rollback and ambiguous commit behavior. Deployed driver still unverified. QA: 98 tests passed (11 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 26de7c87eddf0836f3c64ea204113d1ec076b1c4; code c4096f4720ffb79cc538e112194635b77879197e. Next BO-04 protected API contract.
+
+- BO-04: Protected handler factory composes verified session, SQL repository and RLS transaction, validates bounded JSON and selectors, hides inaccessible site IDs. Request→handler→embedded PostgreSQL→Response tested; local public route intentionally returns 503 absent live provider/pool. Actual login, deployed DB and mutation CSRF gates remain. QA: 111 tests passed (13 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base d48a2502b4a4d869dc69fdd601203614a5e9434a; code f2d7bbf54336cd2dac00a2bf713dab635d8cbbe0. Next BO-05 organization and sites.
