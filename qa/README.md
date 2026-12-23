@@ -13,3 +13,14 @@ Run in approved fresh disposable QA environment:
 5. Record run link, SHA, tests and limitations; no automatic approval or deploy. Even if all pass, physical devices, live identity, independent security review, client and official attendance gates remain.
 
 Prepared 23 Dec 2026; native execution and browser remain unverified. Default embedded regression and typecheck are rechecked after adding the optional harness.
+
+### Explicit local management dashboard QA
+Only on a development machine with dependencies installed, run
+`BROWNS_LOCAL_MANAGEMENT_QA=1 npm run dev -- --hostname 127.0.0.1 --port 4484`
+and open `http://127.0.0.1:4484/management`. Select **Consultar backend QA local**.
+The request uses the real authorized aggregate handler and all migrations, with
+a fresh in-memory PGlite database, two fictional organizations and two people
+in site A. Site B is inaccessible. A fictional lead, inventory adjustment and unmatched cash receipt seed the aggregate; no orders or shipments are created. This is a query integration, not a replay of production transactions. The button
+is hidden without opt-in; production route returns 503 even with the variable
+set. Do not bind this dev server to another interface or proxy it publicly.
+No real provider, native database, or persistent identity data is involved.
