@@ -9,10 +9,10 @@ Run in approved fresh disposable QA environment:
 1. Prepare PostgreSQL 16 localhost-only with database browns_native_qa and disposable administrator credential. Never point to existing or remote database.
 2. Install locked app dependencies and a separate temporary pg driver; no lockfile or production dependency changes.
 3. Set BROWNS_NATIVE_QA=1, BROWNS_NATIVE_QA_URL and BROWNS_NATIVE_QA_DRIVER; run the single logistics flow suite. Collect actual server version, pass/fail and two-PID evidence. The helper does not print credentials.
-4. Run existing browser QA script against built localhost app: actual Chromium viewport/keyboard/offline, cache-only-fallback. Browser failure or advisory scan failure is a failed/pending gate, not success.
+4. Run browser QA against the built localhost app with `node scripts/browser-qa.mjs --after --owned-server` and the verified Chromium executable; it owns its server for actual disconnect/reconnect. Validate viewport, keyboard, offline and cache-only-fallback. Browser failure or advisory scan failure is a failed/pending gate, not success.
 5. Record run link, SHA, tests and limitations; no automatic approval or deploy. Even if all pass, physical devices, live identity, independent security review, client and official attendance gates remain.
 
-23 Dec 2026: Native PostgreSQL 16.16 executed successfully in an isolated local disposable instance on clean c2bb5f5 (2 passed, 1 embedded-only skip; two PIDs in both contention rounds; server stopped). GitHub Actions template remains inert. See docs/EXECUTION.md for evidence. Browser gate remains open.
+23 Dec 2026: Native PostgreSQL 16.16 executed successfully in an isolated local disposable instance on clean c2bb5f5 (2 passed, 1 embedded-only skip; two PIDs in both contention rounds; server stopped). GitHub Actions template remains inert. See docs/EXECUTION.md for evidence. Headless Chromium checks now pass on the updated revision; physical install/performance gate remains open. See docs/UX-QA.md.
 
 ### Explicit local management dashboard QA
 Only on a development machine with dependencies installed, run
