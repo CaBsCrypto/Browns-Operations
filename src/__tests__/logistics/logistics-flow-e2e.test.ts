@@ -12,6 +12,13 @@ import {createStockHandler} from '../../lib/server/inventory-stock'
 import {createReservationHandler} from '../../lib/server/inventory-reservation'
 import {createShipmentHandler} from '../../lib/server/logistics-shipment'
 import {createDeliveryHandler} from '../../lib/server/logistics-delivery'
+import {createManagementHandler} from '../../lib/server/management-kpis'
+import {QA_MANAGEMENT_SNAPSHOT} from '../../lib/operations/management-qa'
+import {createAttendanceHandler} from '../../lib/server/people-attendance'
+import {createPeopleDirectoryHandler} from '../../lib/server/people-directory'
+import {createReceivablesHandler} from '../../lib/server/finance-documents'
+import {createFinancePaymentsHandler} from '../../lib/server/finance-payments'
+import {createCashHandler} from '../../lib/server/finance-cash'
 import {createReturnHandler} from '../../lib/server/logistics-returns'
 import type {ApiDependencies} from '../../lib/server/core-api'
 let db:PGlite,pool:ApiDependencies['pool'];let failAudit=false
@@ -33,13 +40,13 @@ beforeAll(async()=>{
  GRANT SELECT,UPDATE ON operations_core.organization,operations_core.site,operations_core.membership,operations_core.membership_site TO commercial_qa;
  GRANT SELECT,INSERT,UPDATE ON operations_core.crm_account,operations_core.crm_contact,operations_core.crm_opportunity,operations_core.work_order,operations_core.work_task,operations_core.work_incident TO commercial_qa;
  GRANT SELECT,INSERT ON operations_core.crm_quote,operations_core.crm_quote_version,operations_core.crm_quote_line,operations_core.quote_acceptance,operations_core.crm_opportunity_history,operations_core.work_order_history,operations_core.work_task_history,operations_core.work_evidence,operations_core.work_review_submission,operations_core.work_review_decision,operations_core.audit_event,operations_core.finance_document,operations_core.finance_payable_decision,operations_core.finance_payment_event,operations_core.finance_cash_movement,operations_core.finance_cash_reconciliation TO commercial_qa;
- GRANT SELECT,INSERT,UPDATE ON operations_core.inventory_purchase_guard,operations_core.inventory_position_guard TO commercial_qa;
- GRANT SELECT,INSERT ON operations_core.inventory_item,operations_core.inventory_warehouse,operations_core.inventory_location,operations_core.inventory_purchase,operations_core.inventory_purchase_line,operations_core.inventory_receipt,operations_core.inventory_adjustment,operations_core.inventory_reservation,operations_core.inventory_reservation_release,operations_core.logistics_shipment,operations_core.logistics_shipment_event,operations_core.logistics_delivery_event,operations_core.logistics_return TO commercial_qa;
+ GRANT SELECT,INSERT,UPDATE ON operations_core.employee,operations_core.finance_settlement_guard,operations_core.inventory_purchase_guard,operations_core.inventory_position_guard TO commercial_qa;
+ GRANT SELECT,INSERT ON operations_core.inventory_item,operations_core.inventory_warehouse,operations_core.inventory_location,operations_core.inventory_purchase,operations_core.inventory_purchase_line,operations_core.inventory_receipt,operations_core.inventory_adjustment,operations_core.inventory_reservation,operations_core.inventory_reservation_release,operations_core.logistics_shipment,operations_core.logistics_shipment_event,operations_core.logistics_delivery_event,operations_core.logistics_return,operations_core.attendance_event TO commercial_qa;
  GRANT SELECT ON operations_core.inventory_active_reservation,operations_core.inventory_kardex TO commercial_qa;
  INSERT INTO operations_core.organization(id,name) VALUES('a','A'),('b','B');
  INSERT INTO operations_core.site(organization_id,id,name) VALUES('a','sa','A'),('b','sb','B');
  INSERT INTO operations_core.membership(organization_id,id,subject,role,organization_wide) VALUES
- ('a','w','warehouse','warehouse',true),('b','bw','warehouse-b','warehouse',true),('a','f','fin','finance',true),('b','bf','fin-b','finance',true),('a','s','seller','sales',true),('a','o','operator','operations',true),('a','m','manager','manager',true),('b','bs','seller-b','sales',true),('b','bm','manager-b','manager',true);
+ ('a','hr','hr','hr',true),('a','emp','employee','employee',true),('a','w','warehouse','warehouse',true),('b','bw','warehouse-b','warehouse',true),('a','f','fin','finance',true),('b','bf','fin-b','finance',true),('a','s','seller','sales',true),('a','o','operator','operations',true),('a','m','manager','manager',true),('b','bs','seller-b','sales',true),('b','bm','manager-b','manager',true);
  SET ROLE commercial_qa;`)
  let tail=Promise.resolve()
  pool={connect:async()=>{const previous=tail;let unlock!:()=>void;tail=new Promise<void>(resolve=>{unlock=resolve});await previous
@@ -108,4 +115,22 @@ it('accepted order and purchase to partial receipt, competing reserve, dispatch,
  await invoke(createStockHandler,'warehouse-b','GET',pos,undefined,404,'b')
  await invoke(createReturnHandler,'warehouse-b','GET','orderId='+order.id,undefined,404,'b')
  await invoke(createReturnHandler,'seller','GET','orderId='+order.id,undefined,404)
+ const a=await invoke(createReceivablesHandler,'fin','POST','',{orderId:order.id,documentRef:'QA AR',issuedOn:'2026-12-23',dueOn:'2026-12-29'},201)
+ const pay=await invoke(createFinancePaymentsHandler,'fin','POST','id='+a.id,{kind:'payment',currency:'CLP',amountMinor:'1200',externalRef:'QA payment',occurredOn:'2026-12-23',reason:'Synthetic payment',confirmed:true},201)
+ const cash=await invoke(createCashHandler,'fin','POST','',{direction:'in',currency:'CLP',amountMinor:'1200',statementRef:'QA statement',occurredOn:'2026-12-23',evidenceLabel:'Synthetic bank evidence',confirmed:true},201)
+ // cash handler PATCH uses id of the movement, not the settlement record
+ await invoke(createCashHandler,'fin','PATCH','id='+cash.id,{eventId:pay.event.id,reason:'Synthetic match',confirmed:true},201)
+ await invoke(createPeopleDirectoryHandler,'hr','POST','',{code:'QA-EMP',displayName:'Fictional Employee',membershipId:'emp'},201)
+ for(const [i,action] of ['in','break_start','break_end','out'].entries())await invoke(createAttendanceHandler,'employee','POST','',{action,confirmed:true,claimedDeviceAt:null},201,'a','qa-attendance-key-'+i)
+ const query='from=2026-12-23&to=2026-12-23'
+ // The invoke helper adds an empty query segment; URLSearchParams ignores it.
+ const kpi=await invoke(createManagementHandler,'manager','GET',query)
+ expect(kpi).toEqual(QA_MANAGEMENT_SNAPSHOT)
+ expect(JSON.stringify(kpi)).not.toContain('Fictional')
+ await invoke(createManagementHandler,'seller','GET',query,undefined,404)
+ const other=await invoke(createManagementHandler,'manager-b','GET',query,undefined,200,'b')
+ expect(Object.values(other.operational).every(n=>n===0)).toBe(true);expect(other.finance).toEqual([])
+ const prev=await invoke(createManagementHandler,'manager','GET','from=2026-12-22&to=2026-12-22')
+ expect(prev.operational).toMatchObject({attendance_in:0,attendance_out:0,active_people:1})
+ expect(prev.finance).toEqual([])
 })

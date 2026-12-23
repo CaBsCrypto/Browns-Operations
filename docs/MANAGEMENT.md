@@ -1,0 +1,4 @@
+# Management — isolated QA
+
+## BO-42: authorized indicator contract and verified QA snapshot
+Site-filtered `management:aggregate` handler returns only counts and currency-tagged totals, not names, identity, proof, individual attendance, payroll or performance. Attendance counts original received events during inclusive UTC civil dates; finance uses civil dates/current approvals with exact source ledger; other operational counts reflect current fixture state, not historical data. Operational query and financial query have separate statement snapshots; no claim of a global historical snapshot. No mixed currencies or units. Existing logistics journey now adds actual attendance and finance handlers; manager query equals the exact static QA snapshot rendered at /management. Empty second tenant and unauthorized reader tested; no live backend/provider. Static responsive page clearly marked fictitious QA, not real-time data. Existing public demo links to the snapshot.

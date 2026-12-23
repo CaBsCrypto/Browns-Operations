@@ -31,6 +31,7 @@ export function OperationsDemo() {
         <main className="min-w-0 flex-1 space-y-5">
           <div className="rounded-2xl bg-white p-5 border border-slate-200">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Centro de operaciones</p><h2 className="mt-2 text-2xl font-bold">{current.label}</h2><p className="mt-1 text-slate-600 text-sm">{current.description}</p>
+            {module==='management'&&<Link href="/management" className="inline-block mt-3 text-sm font-semibold text-teal-700 underline">Ver indicadores QA reconciliados</Link>}
             <p className="mt-3 text-xs font-semibold text-teal-700">{['people','access','management'].includes(module)?'Flujo de asistencia simulado disponible':readinessLabel[current.readiness]}</p>
           </div>
           <section aria-label="Indicadores de asistencia" className="grid grid-cols-2 md:grid-cols-4 gap-3">
