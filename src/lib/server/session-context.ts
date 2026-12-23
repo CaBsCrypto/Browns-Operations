@@ -36,6 +36,7 @@ export type AuthorizedSessionContext = Readonly<{
   subject: string
   organizationId: string
   membershipId: string
+  membershipExpiresAt?: string
   action: Action
   siteId?: string
   targetSubject?: string
@@ -87,6 +88,7 @@ export async function resolveAuthorizedContext(
     if (!decision.allowed) return { ok: false, status: 403 }
     return { ok: true, context: Object.freeze({
       subject, organizationId, membershipId: decision.membershipId,
+      ...(membership?.expiresAt != null ? { membershipExpiresAt: membership.expiresAt } : {}),
       action: intent.action, siteId: intent.siteId, targetSubject: intent.targetSubject,
     }) }
   } catch {

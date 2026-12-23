@@ -77,6 +77,34 @@ describe('transaction boundary with actual embedded PostgreSQL RLS',()=>{
     try{await expect(withTenantTransaction(pool,session(),sites,now)).rejects.toThrow('UNSAFE_CONNECTION')}
     finally{await db.exec('RESET ROLE; REVOKE CREATE ON SCHEMA operations_core FROM runtime_tx; SET ROLE runtime_tx;')}
   })
+  it('rejects nonowner runtime with TRUNCATE privilege before any cross-tenant audit erasure',async()=>{
+    await db.exec(`RESET ROLE;
+      INSERT INTO operations_core.audit_event(organization_id,id,actor_subject,action,resource_type,resource_id,outcome,occurred_at,correlation_id)
+      VALUES('a','audit-a','test-a','qa','qa','a','allowed',now(),'ca'),('b','audit-b','test-b','qa','qa','b','allowed',now(),'cb');
+      GRANT TRUNCATE ON operations_core.audit_event TO runtime_tx; SET ROLE runtime_tx;`)
+    const run=vi.fn(async(sql:SqlExecutor)=>sql.query('TRUNCATE operations_core.audit_event'))
+    try{
+      await expect(withTenantTransaction(pool,session(),run,now)).rejects.toThrow('UNSAFE_CONNECTION')
+      expect(run).not.toHaveBeenCalled()
+      expect(release).toHaveBeenLastCalledWith(true)
+    }finally{await db.exec('RESET ROLE; REVOKE TRUNCATE ON operations_core.audit_event FROM runtime_tx;')}
+    try{
+      expect((await db.query('SELECT id FROM operations_core.audit_event ORDER BY id')).rows).toEqual([{id:'audit-a'},{id:'audit-b'}])
+    }finally{await db.exec('SET ROLE runtime_tx;')}
+  })
+  it('rejects TRUNCATE granted on a partition under forced row security',async()=>{
+    await db.exec(`RESET ROLE;
+      CREATE TABLE operations_core.qa_partition (organization_id text) PARTITION BY LIST (organization_id);
+      CREATE TABLE operations_core.qa_partition_a PARTITION OF operations_core.qa_partition FOR VALUES IN ('a');
+      ALTER TABLE operations_core.qa_partition ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE operations_core.qa_partition FORCE ROW LEVEL SECURITY;
+      ALTER TABLE operations_core.qa_partition_a ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE operations_core.qa_partition_a FORCE ROW LEVEL SECURITY;
+      GRANT TRUNCATE ON operations_core.qa_partition_a TO runtime_tx; SET ROLE runtime_tx;`)
+    try{
+      await expect(withTenantTransaction(pool,session(),sites,now)).rejects.toThrow('UNSAFE_CONNECTION')
+    }finally{await db.exec('RESET ROLE; DROP TABLE operations_core.qa_partition; SET ROLE runtime_tx;')}
+  })
   it('rejects an elevated role, and attempts no domain query',async()=>{
     const run=vi.fn(sites)
     await db.exec('RESET ROLE')

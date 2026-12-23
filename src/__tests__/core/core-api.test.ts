@@ -17,9 +17,11 @@ beforeAll(async()=>{
   await db.exec(`CREATE ROLE runtime_api NOLOGIN NOSUPERUSER NOBYPASSRLS;
    GRANT USAGE ON SCHEMA operations_core TO runtime_api;
    GRANT SELECT,INSERT,UPDATE ON operations_core.organization,operations_core.site,operations_core.membership,operations_core.membership_site TO runtime_api;
+   GRANT SELECT,INSERT ON operations_core.audit_event TO runtime_api;
    INSERT INTO operations_core.organization(id,name) VALUES('a','A'),('b','B');
    INSERT INTO operations_core.site(organization_id,id,name) VALUES('a','allowed','A1'),('a','other','A2'),('b','secret','B1');
    INSERT INTO operations_core.membership(organization_id,id,subject,role) VALUES('a','m1','user-a','employee'),('b','mb','user-b','owner');
+   INSERT INTO operations_core.membership(organization_id,id,subject,role,organization_wide,expires_at) VALUES('a','timed','timed-manager','manager',true,'2026-12-23T06:01:00Z');
    INSERT INTO operations_core.membership_site(organization_id,membership_id,site_id) VALUES('a','m1','allowed');
    SET ROLE runtime_api;`)
   deps={sessions:{readVerifiedSession:async()=>session},pool:{connect:async()=>({
@@ -59,6 +61,20 @@ describe('protected HTTP handler composition (embedded PostgreSQL and synthetic 
     const operation=vi.fn(async(_sql:SqlExecutor)=>42)
     await expect(authorizedApi(get('',{'x-role':'owner'}),{action:'members:manage'},deps,operation)).rejects.toMatchObject({status:403})
     expect(operation).not.toHaveBeenCalled()
+  })
+  it('rolls back server-authored mutation if membership expires after authorization but session remains valid',async()=>{
+    let instant=now()
+    const boundedSession={...session,subject:'timed-manager'}
+    const timedDeps={...deps,sessions:{readVerifiedSession:async()=>boundedSession},now:()=>instant}
+    const attempted=vi.fn(async(sql:SqlExecutor)=>{
+      await sql.query("INSERT INTO operations_core.audit_event(organization_id,id,actor_subject,action,resource_type,resource_id,outcome,occurred_at,correlation_id) VALUES('a','late-a','timed-manager','management:alerts:write','qa','a','allowed',now(),'c')")
+      instant=new Date('2026-12-23T06:02:00Z')
+    })
+    await expect(authorizedApi(get(),{action:'management:alerts:write',siteId:'allowed'},timedDeps,attempted)).rejects.toMatchObject({status:404})
+    expect(attempted).toHaveBeenCalledTimes(1)
+    await authorizedApi(get(),{action:'organization:read',siteId:'allowed'},deps,async sql=>{
+      expect((await sql.query("SELECT id FROM operations_core.audit_event WHERE id='late-a'")).rows).toEqual([])
+    })
   })
   it('contains driver/auth failure and never leaks raw error',async()=>{
     const res=await createContextHandler({...deps,sessions:{readVerifiedSession:async()=>{throw new Error('secret db url')}}})(get())

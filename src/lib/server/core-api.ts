@@ -100,14 +100,18 @@ export async function authorizedApi<T>(
   if(!session)throw new ApiFault(401)
   if(intent.requestedOrganizationId!==undefined&&intent.requestedOrganizationId!==session.activeOrganizationId)throw new ApiFault(403)
   try{
-    return await withTenantTransaction(deps.pool,session,async sql=>{
+    return await withTenantTransaction(deps.pool,session,async (sql,constrainAuthorizationDeadline)=>{
       const repository=coreRepository(sql)
       const result=await resolveAuthorizedContext(request,intent,{sessions:{readVerifiedSession:async()=>session},repository,now:deps.now})
       if(!result.ok)throw new ApiFault(result.status===403&&intent.siteId!==undefined?404:result.status)
+      if(result.context.membershipExpiresAt!==undefined)constrainAuthorizationDeadline(result.context.membershipExpiresAt)
       return operation(sql,result.context)
     },deps.now)
   } catch(error) {
-    if(error instanceof TenantTransactionError&&error.code==='INVALID_SESSION')throw new ApiFault(401)
+    if(error instanceof TenantTransactionError){
+      if(error.code==='INVALID_SESSION')throw new ApiFault(401)
+      if(error.code==='AUTHORIZATION_EXPIRED')throw new ApiFault(intent.siteId!==undefined?404:403)
+    }
     throw error
   }
 }

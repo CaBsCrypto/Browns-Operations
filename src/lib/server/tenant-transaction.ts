@@ -11,7 +11,7 @@ export interface PoolConnection extends SqlExecutor {
 export interface TenantPool { connect(): Promise<PoolConnection> }
 
 export class TenantTransactionError extends Error {
-  constructor(readonly code: 'INVALID_SESSION'|'UNSAFE_CONNECTION'|'TRANSACTION_CLOSED'|'COMMIT_UNKNOWN'|'ROLLBACK_FAILED') {
+  constructor(readonly code: 'INVALID_SESSION'|'AUTHORIZATION_EXPIRED'|'UNSAFE_CONNECTION'|'TRANSACTION_CLOSED'|'COMMIT_UNKNOWN'|'ROLLBACK_FAILED') {
     super(code)
     this.name = 'TenantTransactionError'
   }
@@ -22,7 +22,7 @@ export class TenantTransactionError extends Error {
 const roleCheck = `SELECT r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR has_schema_privilege(current_user,'operations_core','CREATE') OR
   EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname='operations_core' AND c.relkind IN ('r','p')
-    AND (pg_has_role(current_user,c.relowner,'MEMBER') OR NOT c.relrowsecurity OR NOT c.relforcerowsecurity))
+    AND (pg_has_role(current_user,c.relowner,'MEMBER') OR has_table_privilege(current_user,c.oid,'TRUNCATE') OR NOT c.relrowsecurity OR NOT c.relforcerowsecurity))
   OR EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname='operations_core' AND c.relkind IN ('v','m')
     AND (c.relkind='m' OR pg_has_role(current_user,c.relowner,'MEMBER') OR NOT coalesce(c.reloptions @> ARRAY['security_invoker=true'],false)))
@@ -36,7 +36,8 @@ const roleCheck = `SELECT r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.r
 export async function withTenantTransaction<T>(
   pool: TenantPool,
   session: VerifiedSession,
-  run: (sql: SqlExecutor) => Promise<T>,
+  // The trusted handler can narrow the commit deadline to the membership expiry.
+  run: (sql: SqlExecutor, constrainAuthorizationDeadline: (expiresAt:string) => void) => Promise<T>,
   clock: () => Date = () => new Date(),
 ): Promise<T> {
   const expires = Date.parse(session.expiresAt)
@@ -76,11 +77,18 @@ export async function withTenantTransaction<T>(
         return connection.query<R>(query,params)
       },
     }
-    const result = await run(executor)
+    let authorizationDeadline = Infinity
+    const result = await run(executor,expiresAt=>{
+      if (!active) throw new TenantTransactionError('TRANSACTION_CLOSED')
+      const deadline=Date.parse(expiresAt)
+      if (!Number.isFinite(deadline)) throw new TenantTransactionError('AUTHORIZATION_EXPIRED')
+      authorizationDeadline=Math.min(authorizationDeadline,deadline)
+    })
     active = false
     // Do not commit work for a session that expired during the operation.
     const finished = clock().getTime()
     if (!Number.isFinite(finished) || expires <= finished) throw new TenantTransactionError('INVALID_SESSION')
+    if (authorizationDeadline <= finished) throw new TenantTransactionError('AUTHORIZATION_EXPIRED')
     committing = true
     await connection.query('COMMIT')
     committing = false
