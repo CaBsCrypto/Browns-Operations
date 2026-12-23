@@ -43,3 +43,9 @@ References: PostgreSQL [row security](https://www.postgresql.org/docs/current/dd
 ## BO-07: filtered audit history
 
 `audit-reader.ts` provides an org-wide owner/admin history contract with keyset pagination, fixed metadata and optional action, outcome, resource and UTC date filters. Stable time/ID order and microsecond-precise cursor avoid dropping records at tied timestamps; migration 003 adds a matching tenant/time/ID index. The query cannot select another tenant, no arbitrary metadata is returned, the live API stays unconfigured, and runtime still has only SELECT/INSERT audit permissions. QA covers page continuity, time ranges, filters, isolation, role denial, malformed input and immutability on embedded PostgreSQL. Actual workload index performance and production retention/access review remain unverified.
+
+## BO-08: platform QA gate (partial; release blocked)
+
+The isolated recovery test creates a synthetic PostgreSQL data-directory archive, restores it into a separate PGlite instance, and verifies original data, tenant policies, audit immutability and the credential-adapter→protected handler→restored DB flow with a synthetic session store. This is not an operational backup/restore guarantee.
+
+**Gate still open:** select and validate a contracted identity provider and actual session issuance/revocation/MFA, provision isolated native/managed PostgreSQL and least-privilege application credentials, verify live migration/restore and cross-tenant negative tests, verify route wiring/CSRF/cookie settings and independent security review. No real customer/biometric data, charges, deploys or official labor use. Continue independent module development (BO-09 onward) using synthetic fixtures; do not present the full Core release gate as passed.
