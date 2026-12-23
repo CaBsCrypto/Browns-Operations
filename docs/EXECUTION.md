@@ -19,7 +19,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-09 | Done (isolated QA) | fcb88a0; 5 new, 139 total tests |
 | BO-10 | Done (isolated QA) | 833ac81; 6 new, 145 total tests |
 | BO-11 | Done (isolated QA) | fa71ca4; 5 new, 150 total tests |
-| BO-12 | Planned | — |
+| BO-12 | Done (isolated QA) | 5549038; 2 new, 152 total tests |
 | BO-13 | Planned | — |
 | BO-14 | Planned | — |
 | BO-15 | Planned | — |
@@ -84,3 +84,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-10: Planned shifts with explicit instants, overnight/DST local projection, in-range nonoverlapping breaks, employee-row serialization, conflicts and append-only revisions/cancellation. Synthetic session and embedded PG; native multi-connection and real calendar UI still pending. QA: 145 tests passed (6 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 018019eda66afd468d08f18e22fa5a5b1814edfd; code 833ac81df167b5fb541e77681f4195c92b97a54b. Next BO-11 persistent attendance events.
 
 - BO-11: Four authenticated self-confirmed mark actions persist with stable sequence, active employee and site binding, separate claimed device and received times, append-only policies and atomic audit. Synthetic session and embedded PostgreSQL; no official attendance, biometric or offline claim. QA: 150 tests passed (5 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base bd50ca34a2d1ca81a6c18de677edcefa9cb8faac; code fa71ca477c918cc73c92d014f445101361b7eee9. Next BO-12 idempotency and receipt recovery.
+
+- BO-12: Immutable request key/digest, scoped unique index, identical replays return same receipt after later transition or time-skew window; mismatched payload conflicts; GET recovery only current employee/site/tenant; atomic audit occurs once. Embedded PostgreSQL and synthetic sessions; native concurrency and actual totem device identity pending. QA: 152 tests passed (2 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base c479d7fe8e220a774db8653218540c7cde3e1aec; code 55490389ec3c9f1cb8ab7504e3eb5a610dbe4801. Next BO-13 shared terminal and alternative credentials.
