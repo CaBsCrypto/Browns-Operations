@@ -15,7 +15,7 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 | BO-05 | Done (isolated QA) | 9bbdd03; 8 new, 119 total tests |
 | BO-06 | Done (isolated QA) | 4d149cd; 6 new, 125 total tests |
 | BO-07 | Done (isolated QA) | 34fe2e7; 6 new, 131 total tests |
-| BO-08 | Planned | — |
+| BO-08 | Partial (external release gate blocked) | be7804a; 3 new, 134 total tests |
 | BO-09 | Planned | — |
 | BO-10 | Planned | — |
 | BO-11 | Planned | — |
@@ -76,3 +76,5 @@ Source: [SCRUM-BACKLOG.md](SCRUM-BACKLOG.md). Default state: Planned; a step is 
 - BO-06: Internal invitation, subject-bound acceptance, role and site changes, revocation and transactional audit. Owner grants/self-escalation blocked; cross-tenant, replay, expiry and revoked acceptance tested. Synthetic identity adapter plus embedded PostgreSQL; no external messages or production provider. QA: 125 tests passed (6 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 62b4c74193022480998f9530828f0fd47149e5dd; code 4d149cd78518527733f9fd7b98a692b8d594536e. Next BO-07 audit query.
 
 - BO-07: Owner/admin audit handler uses tenant scope, bounded filters and stable microsecond time/ID pagination; append-only database permissions tested. New composite index not yet measured on production workload. No live API provider. QA: 131 tests passed (6 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base 2ec5af8015f387ae3984ac0bd3315152ace36938; code 34fe2e7086a13c83665a477e5d9863110074e1f5. Next BO-08 platform QA gate.
+
+- BO-08: Restored synthetic PostgreSQL snapshot into independent PGlite; verified original rows, RLS, immutable audit and synthetic session-store-to-credential-to-handler flow. BLOCKED for full acceptance: real identity provider/session, deployed QA pool, native restore, independent security review. Continue independent module development; no pilot or production claim. QA: 134 tests passed (3 new); typecheck, build, local dashboard HTTP 200. Self-reviewed; no production release. Base e1a062af4135e9908df2b760357e45941a1b2dc2; code be7804a62e1d71154f12db0c3726568c4b5b9648. Next BO-09 People directory (independent isolated QA).
