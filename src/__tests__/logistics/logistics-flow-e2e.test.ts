@@ -1,0 +1,111 @@
+// @vitest-environment node
+import {PGlite} from '@electric-sql/pglite'
+import {beforeAll,afterAll,it,expect} from 'vitest'
+import {readFileSync,readdirSync} from 'node:fs'
+import {createCrmDirectoryHandler} from '../../lib/server/crm-directory'
+import {createPipelineHandler} from '../../lib/server/crm-pipeline'
+import {createQuoteHandler} from '../../lib/server/crm-quotes'
+import {createQuoteAcceptanceHandler} from '../../lib/server/quote-acceptance'
+import {createInventoryCatalogHandler} from '../../lib/server/inventory-catalog'
+import {createPurchaseHandler} from '../../lib/server/inventory-purchases'
+import {createStockHandler} from '../../lib/server/inventory-stock'
+import {createReservationHandler} from '../../lib/server/inventory-reservation'
+import {createShipmentHandler} from '../../lib/server/logistics-shipment'
+import {createDeliveryHandler} from '../../lib/server/logistics-delivery'
+import {createReturnHandler} from '../../lib/server/logistics-returns'
+import type {ApiDependencies} from '../../lib/server/core-api'
+let db:PGlite,pool:ApiDependencies['pool'];let failAudit=false
+const now=()=>new Date('2026-12-23T06:00Z')
+const session=(subject='seller',org='a')=>({subject,activeOrganizationId:org,expiresAt:'2026-12-23T10:00Z',revoked:false})
+const deps=(subject='seller',org='a')=>({sessions:{readVerifiedSession:async()=>session(subject,org)},pool,now,allowedOrigin:'https://qa.invalid'})
+type Factory=(d:ReturnType<typeof deps>)=>(r:Request)=>Promise<Response>
+async function invoke(factory:Factory,subject:string,method:string,query:string,body?:unknown,expected=200,org='a',key='qa-payment-key-0001'){
+ const site=org==='a'?'sa':'sb'
+ const res=await factory(deps(subject,org))(new Request('https://qa.invalid/flow?siteId='+site+'&'+query,{method,headers:{origin:'https://qa.invalid','content-type':'application/json','idempotency-key':key},...(body===undefined?{}:{body:JSON.stringify(body)})}))
+ expect(res.status).toBe(expected)
+ return (await res.json()).data
+}
+beforeAll(async()=>{
+ db=new PGlite()
+ for(const name of readdirSync('db/migrations').filter(x=>x.endsWith('.sql')).sort())await db.exec(readFileSync('db/migrations/'+name,'utf8'))
+ await db.exec(`CREATE ROLE commercial_qa NOLOGIN NOSUPERUSER NOBYPASSRLS;
+ GRANT USAGE ON SCHEMA operations_core TO commercial_qa;
+ GRANT SELECT,UPDATE ON operations_core.organization,operations_core.site,operations_core.membership,operations_core.membership_site TO commercial_qa;
+ GRANT SELECT,INSERT,UPDATE ON operations_core.crm_account,operations_core.crm_contact,operations_core.crm_opportunity,operations_core.work_order,operations_core.work_task,operations_core.work_incident TO commercial_qa;
+ GRANT SELECT,INSERT ON operations_core.crm_quote,operations_core.crm_quote_version,operations_core.crm_quote_line,operations_core.quote_acceptance,operations_core.crm_opportunity_history,operations_core.work_order_history,operations_core.work_task_history,operations_core.work_evidence,operations_core.work_review_submission,operations_core.work_review_decision,operations_core.audit_event,operations_core.finance_document,operations_core.finance_payable_decision,operations_core.finance_payment_event,operations_core.finance_cash_movement,operations_core.finance_cash_reconciliation TO commercial_qa;
+ GRANT SELECT,INSERT,UPDATE ON operations_core.inventory_purchase_guard,operations_core.inventory_position_guard TO commercial_qa;
+ GRANT SELECT,INSERT ON operations_core.inventory_item,operations_core.inventory_warehouse,operations_core.inventory_location,operations_core.inventory_purchase,operations_core.inventory_purchase_line,operations_core.inventory_receipt,operations_core.inventory_adjustment,operations_core.inventory_reservation,operations_core.inventory_reservation_release,operations_core.logistics_shipment,operations_core.logistics_shipment_event,operations_core.logistics_delivery_event,operations_core.logistics_return TO commercial_qa;
+ GRANT SELECT ON operations_core.inventory_active_reservation,operations_core.inventory_kardex TO commercial_qa;
+ INSERT INTO operations_core.organization(id,name) VALUES('a','A'),('b','B');
+ INSERT INTO operations_core.site(organization_id,id,name) VALUES('a','sa','A'),('b','sb','B');
+ INSERT INTO operations_core.membership(organization_id,id,subject,role,organization_wide) VALUES
+ ('a','w','warehouse','warehouse',true),('b','bw','warehouse-b','warehouse',true),('a','f','fin','finance',true),('b','bf','fin-b','finance',true),('a','s','seller','sales',true),('a','o','operator','operations',true),('a','m','manager','manager',true),('b','bs','seller-b','sales',true),('b','bm','manager-b','manager',true);
+ SET ROLE commercial_qa;`)
+ let tail=Promise.resolve()
+ pool={connect:async()=>{const previous=tail;let unlock!:()=>void;tail=new Promise<void>(resolve=>{unlock=resolve});await previous
+ return {query:<T>(q:string,p?:readonly unknown[])=>{if(failAudit&&q.startsWith('INSERT INTO operations_core.audit_event'))throw Error('synthetic audit failure');return db.query<T>(q,p?[...p]:undefined)},release:async()=>unlock()}}}
+},30000)
+afterAll(async()=>db?.close())
+it('accepted order and purchase to partial receipt, competing reserve, dispatch, delivery, return and reconciliation',async()=>{
+ const account=await invoke(createCrmDirectoryHandler,'seller','POST','kind=accounts',{name:'Fictional Company',reference:'QA001'},201)
+ const contact=await invoke(createCrmDirectoryHandler,'seller','POST','kind=contacts',{accountId:account.id,name:'Fictional Contact',email:'qa@example.invalid',phone:null},201)
+ await invoke(createCrmDirectoryHandler,'seller-b','POST','kind=contacts',{accountId:account.id,name:'Wrong scope',email:null,phone:null},404,'b')
+ const common={ownerMembershipId:'s',title:'Synthetic installation',nextAction:'QA proposal',nextActionAt:'2026-12-24T12:00:00Z'}
+ const opp=await invoke(createPipelineHandler,'seller','POST','',{accountId:account.id,contactId:contact.id,...common},201)
+ await invoke(createPipelineHandler,'seller','PATCH','id='+opp.id,{...common,expectedRevision:1,stage:'qualified',reason:'Discovery complete'})
+ await invoke(createPipelineHandler,'seller','PATCH','id='+opp.id,{...common,expectedRevision:2,stage:'proposal',reason:'Quote requested'})
+ const quote=await invoke(createQuoteHandler,'seller','POST','',{opportunityId:opp.id,currency:'CLP',validUntil:'2026-12-30T00:00:00Z',lines:[{description:'Initial draft',quantity:1,unitMinor:'3000'}]},201)
+ await invoke(createQuoteHandler,'seller','PATCH','id='+quote.id,{expectedRevision:1,validUntil:'2026-12-30T00:00:00Z',lines:[{description:'Revised draft',quantity:3,unitMinor:'1500'}]})
+ const acceptance={quoteId:quote.id,revision:2,acceptanceRef:'QA-accepted-reference',confirmed:true}
+ await invoke(createQuoteAcceptanceHandler,'seller','POST','',{...acceptance,revision:1},409)
+ await invoke(createQuoteAcceptanceHandler,'seller','POST','',{...acceptance,confirmed:false},400)
+ const order=await invoke(createQuoteAcceptanceHandler,'seller','POST','',acceptance,201)
+ expect(order).toMatchObject({quoteRevision:2,totalMinor:'4500',status:'confirmed'})
+ expect(await invoke(createQuoteAcceptanceHandler,'seller','POST','',acceptance)).toEqual(order)
+ await invoke(createQuoteAcceptanceHandler,'seller','POST','',{...acceptance,acceptanceRef:'Other'},409)
+ const item=await invoke(createInventoryCatalogHandler,'warehouse','POST','kind=items',{sku:'QA-001',name:'Synthetic units',unit:'piece'},201)
+ const w=await invoke(createInventoryCatalogHandler,'warehouse','POST','kind=warehouses',{code:'W1',name:'Synthetic warehouse'},201)
+ const loc=await invoke(createInventoryCatalogHandler,'warehouse','POST','kind=locations',{code:'L1',name:'Shelf',warehouseId:w.id},201)
+ const po=await invoke(createPurchaseHandler,'warehouse','POST','',{purchaseRef:'QA PO',supplierLabel:'Fictional supplier',lines:[{itemId:item.id,unit:'piece',quantityMinor:'12'}]},201)
+ const receipt={lineId:po.lines[0].id,locationId:loc.id,unit:'piece',quantityMinor:'10',receiptRef:'QA receipt',confirmed:true}
+ const rec=await invoke(createPurchaseHandler,'warehouse','PATCH','id='+po.id,receipt,201)
+ expect(rec.purchase.status).toBe('partial')
+ await invoke(createPurchaseHandler,'warehouse','PATCH','id='+po.id,receipt,200)
+ const pos='id='+item.id+'&locationId='+loc.id
+ expect(await invoke(createStockHandler,'operator','GET',pos)).toMatchObject({onHandMinor:'10',availableMinor:'10'})
+ const reservation={orderId:order.id,itemId:item.id,locationId:loc.id,unit:'piece',quantityMinor:'7',reservationRef:'QA-res',reason:'Synthetic allocation',confirmed:true}
+ // Queue two competing requests at the same time on an explicitly serialized embedded lease.
+ const competing=await Promise.all([reservation,{...reservation,reservationRef:'QA-res2'}].map(r=>createReservationHandler(deps('warehouse'))(new Request('https://qa.invalid/reserve?siteId=sa',{method:'POST',headers:{origin:'https://qa.invalid','content-type':'application/json'},body:JSON.stringify(r)}))))
+ expect(competing.map(r=>r.status).sort()).toEqual([201,409])
+ const reserved=(await competing.find(r=>r.status===201)!.json()).data
+ expect(reserved.stock).toMatchObject({onHandMinor:'10',reservedMinor:'7',availableMinor:'3'})
+ await invoke(createStockHandler,'warehouse','POST',pos,{direction:'out',unit:'piece',quantityMinor:'4',adjustmentRef:'QA invalid',reason:'Reserved amount protected',confirmed:true},409)
+ const sh=await invoke(createShipmentHandler,'warehouse','POST','',{reservationId:reserved.reservation.id,assigneeMembershipId:'o',shipmentRef:'QA ship',confirmed:true},201)
+ const ship='id='+sh.shipment.id
+ const dispatch={action:'dispatch',reason:'Synthetic dispatch',confirmed:true}
+ await invoke(createShipmentHandler,'operator','PATCH',ship,dispatch,409)
+ await invoke(createShipmentHandler,'warehouse','PATCH',ship,{action:'release',reason:'Synthetic dispatch release',confirmed:true})
+ failAudit=true
+ try{await invoke(createShipmentHandler,'operator','PATCH',ship,dispatch,503)}finally{failAudit=false}
+ expect(await invoke(createStockHandler,'operator','GET',pos)).toMatchObject({onHandMinor:'10',reservedMinor:'7',availableMinor:'3'})
+ const shipped=await invoke(createShipmentHandler,'operator','PATCH',ship,dispatch)
+ expect(shipped.stock).toMatchObject({onHandMinor:'3',reservedMinor:'0',availableMinor:'3'})
+ const proof={outcome:'delivered',unit:'piece',quantityMinor:'5',deliveryRef:'QA delivered',evidenceLabel:'Synthetic receiver reference',reason:'Partial delivery',confirmed:true}
+ const delivered=await invoke(createDeliveryHandler,'operator','POST',ship,proof,201)
+ const missing=await invoke(createDeliveryHandler,'operator','POST',ship,{...proof,outcome:'missing',quantityMinor:'2',deliveryRef:'QA missing',reason:'Synthetic shortage'},201)
+ expect(missing.delivery).toMatchObject({status:'completed_with_shortage',dispatchedMinor:'7',deliveredMinor:'5',missingMinor:'2',pendingMinor:'0'})
+ const ret={deliveryEventId:missing.event.id,unit:'piece',quantityMinor:'2',returnRef:'QA recovered',reason:'Synthetic receipt back',evidenceLabel:'Synthetic warehouse evidence',confirmed:true,restockable:true}
+ const returned=await invoke(createReturnHandler,'warehouse','POST',ship,ret,201)
+ expect(returned.stock).toMatchObject({onHandMinor:'5',reservedMinor:'0',availableMinor:'5'})
+ await invoke(createReturnHandler,'warehouse','POST',ship,ret,200)
+ await invoke(createReturnHandler,'warehouse','POST',ship,{...ret,returnRef:'QA duplicate'},409)
+ const r2=await invoke(createReturnHandler,'warehouse','POST',ship,{...ret,deliveryEventId:delivered.event.id,quantityMinor:'1',returnRef:'QA customer return'},201)
+ expect(r2.stock).toMatchObject({onHandMinor:'6',availableMinor:'6'})
+ const orderSummary=await invoke(createReturnHandler,'operator','GET','orderId='+order.id)
+ expect(orderSummary.shipments).toEqual([r2.reconciliation])
+ expect(r2.reconciliation).toMatchObject({dispatchedMinor:'7',returnedMinor:'3',netStockOutMinor:'4',deliveredRetainedMinor:'4',unresolvedMissingMinor:'0',pendingMinor:'0'})
+ expect(r2.stock.events.map((e:{source_kind:string})=>e.source_kind).sort()).toEqual(['dispatch','receipt','return','return'])
+ await invoke(createStockHandler,'warehouse-b','GET',pos,undefined,404,'b')
+ await invoke(createReturnHandler,'warehouse-b','GET','orderId='+order.id,undefined,404,'b')
+ await invoke(createReturnHandler,'seller','GET','orderId='+order.id,undefined,404)
+})
