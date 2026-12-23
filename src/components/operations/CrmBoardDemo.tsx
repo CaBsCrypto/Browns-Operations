@@ -16,7 +16,7 @@ export function CrmBoardDemo(){
   setCards(items=>items.map(x=>x.id===card.id?{...x,stage,nextAction:stage==='lost'?'—':x.nextAction}:x))
   setHistory(items=>[`${card.title}: ${STAGE_LABEL[card.stage]} → ${STAGE_LABEL[stage]}`,...items])
  }
- return <main className="min-h-screen bg-slate-100 text-slate-900 p-4 sm:p-8">
+ return <main id="main-content" tabIndex={-1} className="min-h-screen bg-slate-100 text-slate-900 p-4 sm:p-8">
   <div className="max-w-7xl mx-auto space-y-5">
    <header className="flex flex-wrap justify-between gap-3 items-start"><div><Link href="/" className="text-sm text-teal-700 underline">Panel demo</Link><p className="text-xs text-teal-700 font-bold tracking-widest uppercase mt-4">Brown’s Operations · CRM</p><h1 className="text-3xl font-bold">Pipeline comercial</h1><p className="text-sm text-slate-600 mt-2">Datos ficticios, cambios en esta sesión. Ganado requiere una cotización aceptada.</p></div><span className="rounded-full bg-amber-100 text-amber-900 px-3 py-1 text-xs font-bold">LABORATORIO · SIMULADO</span></header>
    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6 gap-3">

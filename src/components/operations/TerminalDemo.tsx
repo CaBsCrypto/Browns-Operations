@@ -37,7 +37,7 @@ export function TerminalDemo(){
   setState(updated)
   if(!updated.error){setReceipt(ACTION_LABEL[action]);setCredential('')}
  }
- return <main className="min-h-screen bg-slate-950 text-white p-4 sm:p-8">
+ return <main id="main-content" tabIndex={-1} className="min-h-screen bg-slate-950 text-white p-4 sm:p-8">
   <div className="mx-auto max-w-xl space-y-5">
    <div className="flex items-center justify-between gap-4"><Link href="/" className="text-sm text-teal-300 underline">Panel demo</Link><span className="rounded-full bg-amber-300 px-3 py-1 text-xs text-slate-950 font-bold">LABORATORIO · SIMULADO</span></div>
    <header><p className="uppercase tracking-widest text-teal-300 text-xs font-bold">Brown’s Operations · Access</p><h1 className="text-3xl font-bold mt-2">Tótem de asistencia</h1><p className="text-slate-300 mt-2">Elige una credencial alternativa. No se usa cámara ni biometría; los perfiles y códigos son ficticios.</p></header>

@@ -1,0 +1,13 @@
+{
+  "id": "/",
+  "name": "Brown’s Operations · Laboratorio",
+  "short_name": "Browns Ops",
+  "description": "Gestión empresarial de laboratorio, datos ficticios",
+  "lang": "es-CL",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [{"src": "/operations-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}]
+}

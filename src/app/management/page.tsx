@@ -6,7 +6,7 @@ const groups=[
  {name:'Inventario y logística',values:[['Ubicaciones/SKU con stock',qa.operational.positions_on_hand],['Posiciones reservadas',qa.operational.positions_reserved],['Envíos despachados',qa.operational.shipments_dispatched],['Pendientes de entrega',qa.operational.shipments_pending_delivery],['Con faltantes no resueltos',qa.operational.shipments_unresolved_shortage]]}
 ] as const
 export default function ManagementPage(){
- return <main className="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-8">
+ return <main id="main-content" tabIndex={-1} className="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-8">
  <div className="max-w-6xl mx-auto space-y-6">
  <header className="flex flex-wrap justify-between gap-4 items-start"><div><p className="text-teal-300 uppercase text-xs tracking-widest font-bold">Browns Studio · Operations</p><h1 className="text-3xl font-bold mt-2">Gerencia</h1><p className="text-slate-300 text-sm mt-2">Indicadores calculados a partir de los flujos del laboratorio</p></div><Link className="rounded-lg border border-slate-600 px-4 py-2 text-sm focus-visible:outline-2 focus-visible:outline-teal-300" href="/">Volver a módulos</Link></header>
  <aside className="rounded-xl border border-amber-500/60 bg-amber-950/60 p-4" aria-label="Origen de datos"><strong className="text-amber-200">Snapshot QA · Datos ficticios verificados</strong><p className="text-sm text-amber-100 mt-1">Sede sintética A · {qa.from}. No conectado a empresa real, banco ni asistencia oficial. No son cifras en vivo.</p></aside>
