@@ -53,7 +53,7 @@ export async function consumeQaPasskey(pool:TenantPool,input:QaAtomicInput,clock
  * BEFORE this QA credential aggregate. The optional mark callback must use
  * the supplied transaction and must not start a nested transaction.
  */
-type IntegratedMark=(digest:string)=>Promise<{id:string;sequence:number;receivedAt:string}>
+type IntegratedMark={expectedSequence:number;append:(digest:string)=>Promise<{id:string;sequence:number;receivedAt:string}>}
 export async function consumeQaPasskeyInTransaction(sql:SqlExecutor,deadline:(deadline:string)=>void,input:QaAtomicInput,clock:()=>Date,recordIntegratedMark?:IntegratedMark){
  const {session,phone,terminal,action,requestKey,confirmed,challengeId,assertion}=input
   await assertQaRole(sql)
@@ -63,9 +63,16 @@ export async function consumeQaPasskeyInTransaction(sql:SqlExecutor,deadline:(de
    WHERE organization_id=$1 AND site_id=$2 AND employee_id=$3 AND active FOR UPDATE`,[org,site,employee])).rows[0]
   require(row?.active)
   const stored=credential(row,phone)
-  const c=(await sql.query<{record:Challenge;state:string}>(`SELECT record,state FROM qa_passkey.challenge
+  const c=(await sql.query<{record:Challenge;state:string;expected_attendance_sequence:number|null}>(`SELECT record,state,expected_attendance_sequence FROM qa_passkey.challenge
    WHERE organization_id=$1 AND site_id=$2 AND employee_id=$3 AND credential_id=$4 AND id=$5 FOR UPDATE`,[org,site,employee,row.credential_id,challengeId])).rows[0]
   require(c?.state==='pending'&&c.record.id===challengeId&&c.record.state==='pending'&&c.record.origin===stored.origin&&c.record.rpId===stored.rpId)
+  // The immutable issuance sequence is read from the locked QA challenge.
+  // Integrated callers hold the actual employee lock while supplying the
+  // current sequence. A stale proof stays unusable even if progression later
+  // returns to the same logical state before challenge expiry.
+  if(recordIntegratedMark){
+   if(!Number.isSafeInteger(recordIntegratedMark.expectedSequence)||c.expected_attendance_sequence!==recordIntegratedMark.expectedSequence)throw Error('Synthetic attendance revision changed')
+  }else require(c.expected_attendance_sequence===null)
   let authenticated:Awaited<ReturnType<typeof verifyTerminalAuthentication>>=null
   const checked=await verifyAndConsumeChallenge({record:c.record,terminal,phone,credential:{organizationId:org,employeeId:employee,credentialId:row.credential_id,active:true},
    action,requestKey,confirmed,assertion,now:()=>clock().getTime(),verifier:{verify:async(a,e)=>{authenticated=await verifyTerminalAuthentication(a,e,stored);return authenticated?.proof??null}}})
@@ -74,7 +81,7 @@ export async function consumeQaPasskeyInTransaction(sql:SqlExecutor,deadline:(de
   deadline(new Date(checked.commitDeadline).toISOString())
   const digest=requestDigest(phone,{challengeId,requestKey,terminalId:terminal.terminalId,credentialId:row.credential_id,action})
   let mark:{id:string;sequence:number;receivedAt:string}
-  if(recordIntegratedMark)mark=await recordIntegratedMark(digest)
+  if(recordIntegratedMark)mark=await recordIntegratedMark.append(digest)
   else{
    const previous=(await sql.query<{sequence:number;action:MarkAction}>(`SELECT sequence,action FROM qa_passkey.receipt WHERE organization_id=$1 AND employee_id=$2 ORDER BY sequence DESC LIMIT 1`,[org,employee])).rows[0]
    require(allowedMark(previous?.action??null,action))

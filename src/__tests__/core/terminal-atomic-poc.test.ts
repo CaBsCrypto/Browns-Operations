@@ -1,7 +1,8 @@
 // @vitest-environment node
+import {installAtomicQaSchema} from '../../../qa/terminal-atomic-schema'
 import {PGlite} from '@electric-sql/pglite'
 import {readdirSync,readFileSync} from 'node:fs'
-import {consumeIntegratedQaPasskey} from '../../../qa/terminal-attendance-integration'
+import {consumeIntegratedQaPasskey,lockIntegratedQaScope} from '../../../qa/terminal-attendance-integration'
 import {createAttendanceHandler,appendAttendanceInTransaction} from '../../lib/server/people-attendance'
 import {resolveAuthorizedContext} from '../../lib/server/session-context'
 import {coreRepository} from '../../lib/server/core-api'
@@ -41,18 +42,7 @@ async function makeFixture(integrated=false){
  if(integrated){
   for(const file of readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort())await db.exec(readFileSync('db/migrations/'+file,'utf8'))
  }else await db.exec('CREATE SCHEMA operations_core')
- await db.exec(`CREATE SCHEMA qa_passkey;
- CREATE TABLE qa_passkey.employee(organization_id text,site_id text,id text,subject text NOT NULL,session_id text NOT NULL,active boolean NOT NULL,PRIMARY KEY(organization_id,site_id,id));
- CREATE TABLE qa_passkey.credential(organization_id text,site_id text,employee_id text,credential_id text,public_key_hex text NOT NULL,public_key_ref text NOT NULL,origin text NOT NULL,rp_id text NOT NULL,user_handle text NOT NULL,counter bigint NOT NULL CHECK(counter BETWEEN 0 AND 4294967295),device_type text NOT NULL,backed_up boolean NOT NULL,active boolean NOT NULL,PRIMARY KEY(organization_id,credential_id),UNIQUE(organization_id,site_id,employee_id,credential_id),FOREIGN KEY(organization_id,site_id,employee_id) REFERENCES qa_passkey.employee);
- CREATE UNIQUE INDEX one_active_credential ON qa_passkey.credential(organization_id,employee_id) WHERE active;
- CREATE TABLE qa_passkey.challenge(organization_id text,site_id text,employee_id text,credential_id text,id text,state text NOT NULL CHECK(state IN ('pending','consumed')),record jsonb NOT NULL,PRIMARY KEY(organization_id,id),UNIQUE(organization_id,site_id,employee_id,id),FOREIGN KEY(organization_id,site_id,employee_id,credential_id) REFERENCES qa_passkey.credential(organization_id,site_id,employee_id,credential_id));
- CREATE TABLE qa_passkey.receipt(organization_id text,site_id text,employee_id text,id text,challenge_id text NOT NULL,request_key text NOT NULL,request_digest text NOT NULL CHECK(request_digest ~ '^[a-f0-9]{64}$'),action text NOT NULL CHECK(action IN ('in','out','break_start','break_end')),sequence integer NOT NULL CHECK(sequence>0),received_at timestamptz NOT NULL,PRIMARY KEY(organization_id,id),UNIQUE(organization_id,employee_id,request_key),UNIQUE(organization_id,employee_id,sequence),UNIQUE(organization_id,challenge_id),FOREIGN KEY(organization_id,site_id,employee_id,challenge_id) REFERENCES qa_passkey.challenge(organization_id,site_id,employee_id,id));
- CREATE TABLE qa_passkey.audit(organization_id text,site_id text,id text,employee_id text,event text NOT NULL CHECK(event IN ('mark','revocation')),receipt_id text,PRIMARY KEY(organization_id,id),FOREIGN KEY(organization_id,receipt_id) REFERENCES qa_passkey.receipt(organization_id,id));
- CREATE ROLE qa_atomic NOLOGIN NOSUPERUSER NOBYPASSRLS;
- GRANT USAGE ON SCHEMA operations_core,qa_passkey TO qa_atomic;
- GRANT SELECT,UPDATE ON qa_passkey.employee,qa_passkey.credential TO qa_atomic;
- GRANT SELECT,INSERT,UPDATE ON qa_passkey.challenge TO qa_atomic;
- GRANT SELECT,INSERT ON qa_passkey.receipt,qa_passkey.audit TO qa_atomic;`)
+ await installAtomicQaSchema(db)
  if(integrated)await db.exec(`GRANT SELECT ON ALL TABLES IN SCHEMA operations_core TO qa_atomic;
  GRANT SELECT,UPDATE ON operations_core.organization,operations_core.site,operations_core.membership,operations_core.employee TO qa_atomic;
  GRANT INSERT ON operations_core.attendance_event,operations_core.audit_event TO qa_atomic;
@@ -60,7 +50,7 @@ async function makeFixture(integrated=false){
  INSERT INTO operations_core.site(organization_id,id,name) VALUES('qa-org','qa-site','Fictional Site A'),('other-org','qa-site','Fictional Site B');
  INSERT INTO operations_core.membership(organization_id,id,subject,role,organization_wide) VALUES('qa-org','qa-member','qa-phone','employee',true),('qa-org','qa-manager-member','qa-manager','manager',true),('other-org','other-member','other-phone','employee',true);
  INSERT INTO operations_core.employee(organization_id,id,site_id,employee_code,display_name,membership_id) VALUES('qa-org','qa-employee','qa-site','QA1','Fictional Person A','qa-member'),('other-org','qa-employee','qa-site','QA2','Fictional Person B','other-member');`)
- for(const table of ['employee','credential','challenge','receipt','audit'])await db.exec(`ALTER TABLE qa_passkey.${table} ENABLE ROW LEVEL SECURITY;ALTER TABLE qa_passkey.${table} FORCE ROW LEVEL SECURITY;CREATE POLICY tenant ON qa_passkey.${table} USING(organization_id=current_setting('browns.organization_id',true)) WITH CHECK(organization_id=current_setting('browns.organization_id',true));`)
+
  await db.query("INSERT INTO qa_passkey.employee VALUES('qa-org','qa-site','qa-employee','qa-phone','qa-phone-session',true),('other-org','qa-site','qa-employee','other-phone','other-session',true)")
  for(const org of ['qa-org','other-org'])await db.query("INSERT INTO qa_passkey.credential VALUES($1,'qa-site','qa-employee',$2,$3,$4,$5,$6,$7,0,'singleDevice',false,true)",[org,credentialId,Buffer.from(cose).toString('hex'),hash(cose).toString('hex'),origin,rpId,userHandle])
  if(!native)await db.exec('SET ROLE qa_atomic')
@@ -79,7 +69,10 @@ async function makeFixture(integrated=false){
  }}
  async function issue(action:MarkAction,key:string,counter=1){
   const rv=issueRendezvous(terminal,now),{challenge}=claimAndIssueChallenge({record:rv.record,token:rv.token,terminal,phone,credential:{organizationId:scope.organizationId,employeeId:scope.employeeId,credentialId,active:true},action,requestKey:key,confirmed:true,rpId,origin,now})
-  await withTenantTransaction(pool,session,sql=>sql.query("INSERT INTO qa_passkey.challenge VALUES($1,$2,$3,$4,$5,'pending',$6::jsonb)",[scope.organizationId,scope.siteId,scope.employeeId,credentialId,challenge.id,JSON.stringify(challenge)]),clock)
+  await withTenantTransaction(pool,session,async(sql,deadline)=>{
+   const expectedSequence=integrated?(await lockIntegratedQaScope(sql,deadline,session,phone,clock)).sequence:null
+   await sql.query("INSERT INTO qa_passkey.challenge(organization_id,site_id,employee_id,credential_id,id,state,record,expected_attendance_sequence) VALUES($1,$2,$3,$4,$5,'pending',$6::jsonb,$7)",[scope.organizationId,scope.siteId,scope.employeeId,credentialId,challenge.id,JSON.stringify(challenge),expectedSequence])
+  },clock)
   return {session,phone,terminal,action,requestKey:key,challengeId:challenge.id,confirmed:true,assertion:assertion(challenge.challenge,counter)}
  }
  async function snapshot(){
@@ -91,7 +84,17 @@ async function makeFixture(integrated=false){
   }),clock)
  }
  const adminChange=(sql:string)=>db.exec(native?sql:'RESET ROLE; '+sql+'; SET ROLE qa_atomic')
- const racePair=<A,B>(first:()=>Promise<A>,second:()=>Promise<B>)=>native?native.racePair(first,second):Promise.allSettled([first(),second()])
+ const racePair=async<A,B>(first:()=>Promise<A>,second:()=>Promise<B>,table:'qa_passkey.employee'|'operations_core.employee'='qa_passkey.employee'):Promise<[PromiseSettledResult<A>,PromiseSettledResult<B>]>=>{
+  if(native)return native.racePair(first,second,table)
+  // PGlite has one serialized connection. The real contention claim is
+  // native only; explicitly sequence mixed HTTP/contract callers here.
+  if(table==='operations_core.employee'){
+   const [a]=await Promise.allSettled([first()])
+   const [b]=await Promise.allSettled([second()])
+   return [a,b]
+  }
+  return Promise.allSettled([first(),second()])
+ }
  async function actualSnapshot(){
   return withTenantTransaction(pool,session,async sql=>({
    events:(await sql.query<{id:string;action:string;source:string;sequence:number}>('SELECT id,action,source,sequence FROM operations_core.attendance_event ORDER BY sequence')).rows,
@@ -304,5 +307,97 @@ it('trusted append primitive rejects malformed provenance and mismatched replay 
    {action:'out'},{digest:'b'.repeat(64)}
   ])await expect(append(mismatch)).rejects.toMatchObject({status:409})
   expect(await f.actualSnapshot()).toEqual({events:[{id:original.receipt.id,sequence:1,action:'in',source:'terminal_code'}],audits:1})
+ }finally{await f.close()}
+},30000)
+
+it.each(['code-first','passkey-first'] as const)('mixed migrated attendance employee lock race: %s; exactly one entry, later valid transitions and revocation',async order=>{
+ const f=await makeFixture(true)
+ try{
+  await f.enableSyntheticPasskey()
+  const handler=createAttendanceHandler({sessions:{readVerifiedSession:async()=>session},pool:f.pool,now:clock,allowedOrigin:origin,terminal:{method:'code',deviceId:'qa-code-terminal',employeeId:scope.employeeId}})
+  const mark=(action:MarkAction,key:string)=>handler(new Request(origin+'/attendance?siteId=qa-site',{method:'POST',headers:{origin,'content-type':'application/json','idempotency-key':key},body:JSON.stringify({action,confirmed:true,claimedDeviceAt:null})}))
+  const input=await f.issue('in','qa-mixed-passkey-entry-0001')
+  // Same real attendance employee row, not the auxiliary QA employee row.
+  // Native harness observes pg_blocking_pids before releasing first holder.
+  const codeEntry=()=>mark('in','qa-mixed-code-entry-0001')
+  const passkeyEntry=()=>consumeIntegratedQaPasskey(f.pool,input,clock)
+  let winsCode:boolean,winningId:string
+  if(order==='code-first'){
+   const [code,passkey]=await f.racePair(codeEntry,passkeyEntry,'operations_core.employee')
+   expect(code.status).toBe('fulfilled');expect(passkey.status).toBe('rejected')
+   expect((passkey as PromiseRejectedResult).reason).toMatchObject({message:'Synthetic attendance revision changed'})
+   const value=(code as PromiseFulfilledResult<Response>).value
+   expect(value.status).toBe(201)
+   winningId=(await value.json()).data.id;winsCode=true
+   const replay=await codeEntry();expect(replay.status).toBe(200);expect((await replay.json()).data.id).toBe(winningId)
+   // Invalid competing progression leaves the still-pending credential proof unconsumed.
+   expect(await f.snapshot()).toEqual({receipts:0,marks:0,consumed:0,registry:{counter:'0',active:true}})
+  }else{
+   const [passkey,code]=await f.racePair(passkeyEntry,codeEntry,'operations_core.employee')
+   expect(passkey.status).toBe('fulfilled');expect(code.status).toBe('fulfilled')
+   const value=(code as PromiseFulfilledResult<Response>).value;expect(value.status).toBe(409)
+   winningId=(passkey as PromiseFulfilledResult<Awaited<ReturnType<typeof consumeIntegratedQaPasskey>>>).value.id;winsCode=false
+   await expect(passkeyEntry()).rejects.toThrow()
+   expect((await recoverQaReceipt(f.pool,session,phone,identity(input),clock)).id).toBe(winningId)
+   expect(await f.snapshot()).toEqual({receipts:1,marks:1,consumed:1,registry:{counter:'1',active:true}})
+  }
+  expect(await f.actualSnapshot()).toEqual({events:[{id:winningId,sequence:1,action:'in',source:winsCode?'terminal_code':'terminal_passkey'}],audits:1})
+  const receiptKey=winsCode?'qa-mixed-code-entry-0001':input.requestKey
+  const domainReceipt=await handler(new Request(origin+'/attendance?siteId=qa-site&requestKey='+receiptKey))
+  expect(domainReceipt.status).toBe(200);expect((await domainReceipt.json()).data.id).toBe(winningId)
+  // In either winner ordering, the opposite lane can legally advance sequence.
+  if(winsCode){
+   const next=await f.issue('break_start','qa-mixed-passkey-break-0001',1)
+   expect((await consumeIntegratedQaPasskey(f.pool,next,clock)).sequence).toBe(2)
+  }else{
+   const next=await mark('break_start','qa-mixed-code-break-0001');expect(next.status).toBe(201);expect((await next.json()).data.sequence).toBe(2)
+  }
+  const revokedProof=await f.issue('break_end','qa-mixed-passkey-revoked-0001',2)
+  await revokeQaCredential(f.pool,{...session,subject:'qa-hr'},phone,clock)
+  await expect(consumeIntegratedQaPasskey(f.pool,revokedProof,clock)).rejects.toThrow()
+  expect((await f.actualSnapshot()).events).toHaveLength(2)
+  const end=await mark('break_end','qa-mixed-code-break-end');expect(end.status).toBe(201);expect((await end.json()).data.sequence).toBe(3)
+  const out=await mark('out','qa-mixed-code-exit-0001');expect(out.status).toBe(201);expect((await out.json()).data.sequence).toBe(4)
+  const actual=await f.actualSnapshot()
+  expect(actual.events.map(e=>[e.sequence,e.action,e.source])).toEqual([
+   [1,'in',winsCode?'terminal_code':'terminal_passkey'],[2,'break_start',winsCode?'terminal_passkey':'terminal_code'],[3,'break_end','terminal_code'],[4,'out','terminal_code']])
+  expect(actual.audits).toBe(4)
+  const manager=createManagementHandler({pool:f.pool,now:clock,sessions:{readVerifiedSession:async()=>({...session,subject:'qa-manager'})}})
+  const report=await manager(new Request(origin+'/management?siteId=qa-site&from=2026-12-23&to=2026-12-23'))
+  expect(report.status).toBe(200)
+  expect((await report.json()).data.operational).toMatchObject({active_people:1,attendance_in:1,attendance_out:1,break_start:1,break_end:1})
+ }finally{await f.close()}
+},30000)
+it('issued sequence makes losing entry proof permanently stale after intervening code marks return to outside',async()=>{
+ const f=await makeFixture(true)
+ try{
+  await f.enableSyntheticPasskey()
+  const handler=createAttendanceHandler({sessions:{readVerifiedSession:async()=>session},pool:f.pool,now:clock,allowedOrigin:origin,terminal:{method:'code',deviceId:'qa-code-terminal',employeeId:scope.employeeId}})
+  const mark=(action:MarkAction,key:string)=>handler(new Request(origin+'/attendance?siteId=qa-site',{method:'POST',headers:{origin,'content-type':'application/json','idempotency-key':key},body:JSON.stringify({action,confirmed:true,claimedDeviceAt:null})}))
+  const original=await f.issue('in','qa-revision-stale-entry-01',1)
+  // Integrated challenge cannot be consumed through the standalone QA lane.
+  await expect(consumeQaPasskey(f.pool,original,clock)).rejects.toThrow()
+  // Locked issuance persisted revision 0. Runtime cannot rewrite that binding.
+  await expect(withTenantTransaction(f.pool,session,sql=>sql.query('UPDATE qa_passkey.challenge SET expected_attendance_sequence=99 WHERE id=$1',[original.challengeId]),clock)).rejects.toThrow(/permission denied/i)
+  const [code,proof]=await f.racePair(()=>mark('in','qa-revision-code-entry-01'),()=>consumeIntegratedQaPasskey(f.pool,original,clock),'operations_core.employee')
+  expect(code.status).toBe('fulfilled');expect((code as PromiseFulfilledResult<Response>).value.status).toBe(201)
+  expect(proof.status).toBe('rejected');expect((proof as PromiseRejectedResult).reason).toMatchObject({message:'Synthetic attendance revision changed'})
+  for(const [action,key] of [['break_start','qa-revision-code-break01'],['break_end','qa-revision-code-break02'],['out','qa-revision-code-exit-01']] as const)expect((await mark(action,key)).status).toBe(201)
+  // Same session, unexpired challenge, still active credential, counter=0:
+  // entry is a valid transition again, but the old signed proof is stale.
+  await expect(consumeIntegratedQaPasskey(f.pool,original,clock)).rejects.toThrow('Synthetic attendance revision changed')
+  expect(await f.snapshot()).toEqual({receipts:0,marks:0,consumed:0,registry:{counter:'0',active:true}})
+  expect((await f.actualSnapshot()).events).toHaveLength(4)
+  const fresh=await f.issue('in','qa-revision-fresh-entry-01',1)
+  // A transient rollback with unchanged monotonic sequence permits exact
+  // retry of this fresh proof; original stale proof never regains validity.
+  f.failNextAudit()
+  await expect(consumeIntegratedQaPasskey(f.pool,fresh,clock)).rejects.toThrow('synthetic audit failure')
+  expect((await f.actualSnapshot()).events).toHaveLength(4)
+  const accepted=await consumeIntegratedQaPasskey(f.pool,fresh,clock)
+  expect(accepted.sequence).toBe(5)
+  expect(await recoverQaReceipt(f.pool,session,phone,identity(fresh),clock)).toEqual(accepted)
+  expect(await f.snapshot()).toEqual({receipts:1,marks:1,consumed:1,registry:{counter:'1',active:true}})
+  expect((await f.actualSnapshot()).audits).toBe(5)
  }finally{await f.close()}
 },30000)

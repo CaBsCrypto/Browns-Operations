@@ -29,14 +29,15 @@ export async function startAtomicNative(){
  // Only the test fixture's fixed role identifier is replaced. Credentials
  // are generated locally; never logged or embedded in patch.
  const substitute=(sql:string)=>sql.replace(/\bqa_atomic\b/g,role).replace('CREATE ROLE '+role+' NOLOGIN','CREATE ROLE '+role+" LOGIN PASSWORD '"+password+"'")
- type Race={firstPid:number|null;secondPid:number|null;locked:Promise<void>;firstLock:()=>void;hold:Promise<void>;release:()=>void}
+ type LockTable='qa_passkey.employee'|'operations_core.employee'
+ type Race={table:LockTable;firstPid:number|null;secondPid:number|null;locked:Promise<void>;firstLock:()=>void;hold:Promise<void>;release:()=>void}
  let race:Race|null=null
  const pool:TenantPool={connect:async()=>{
   const client=await runtime.connect()
   try{
    const pid=(await client.query<{pid:number}>('SELECT pg_backend_pid() AS pid')).rows[0].pid
    return{query:async<T>(sql:string,params?:readonly unknown[])=>{
-    const current=race,lock=sql.includes('FROM qa_passkey.employee')&&sql.includes('FOR UPDATE')
+    const current=race,lock=!!current&&sql.includes('FROM '+current.table)&&sql.includes('FOR UPDATE')
     if(current&&lock){if(current.firstPid===null)current.firstPid=pid;else if(current.firstPid!==pid)current.secondPid=pid}
     const result=await client.query<T>(sql,params)
     if(current&&lock&&current.firstPid===pid){current.firstLock();await current.hold}
@@ -44,11 +45,11 @@ export async function startAtomicNative(){
    },release:async(discard:boolean)=>client.release(discard)}
   }catch(e){client.release(true);throw e}
  }}
- async function racePair<A,B>(first:()=>Promise<A>,second:()=>Promise<B>):Promise<[PromiseSettledResult<A>,PromiseSettledResult<B>]>{
+ async function racePair<A,B>(first:()=>Promise<A>,second:()=>Promise<B>,table:LockTable='qa_passkey.employee'):Promise<[PromiseSettledResult<A>,PromiseSettledResult<B>]>{
   if(race)throw Error('Race already running')
   let firstLock!:()=>void,release!:()=>void
   const locked=new Promise<void>(r=>{firstLock=r}),hold=new Promise<void>(r=>{release=r})
-  const record:Race={firstPid:null,secondPid:null,firstLock,release,locked,hold};race=record
+  const record:Race={table,firstPid:null,secondPid:null,firstLock,release,locked,hold};race=record
   const a=first();a.catch(()=>{})
   let b:Promise<B>|undefined
   try{
@@ -63,7 +64,7 @@ export async function startAtomicNative(){
     await sleep(50)
    }
    if(!observed||record.firstPid===record.secondPid)throw Error('No independent backend blocking observed')
-   console.log('Native atomic lock observed: holder PID',record.firstPid,'blocked PID',record.secondPid)
+   console.log('Native atomic lock observed:',record.table,'holder PID',record.firstPid,'blocked PID',record.secondPid)
   }finally{record.release();race=null}
   if(!b)throw Error('Second request not started')
   return Promise.allSettled([a,b])
